@@ -2,7 +2,8 @@ import { THREE, initGfx, gfx, adapt, candyMaterial } from './gfx.js';
 import { SWEETS, sweetGeo, shellGeo } from './sweets.js';
 import { Game, S } from './engine.js';
 import { getLevel, tier, flowSides, TOTAL } from './levels.js';
-import { STATES, PER_STATE, stateOf, posOf, cityOf, isCapital, CITY_POS } from './states.js';
+import { STATES, PER_STATE, stateOf, posOf, isCapital, CITY_POS } from './states.js';
+import { lugarOf } from './lugares.js';
 import { Board3D } from './board3d.js';
 import { Map3D } from './map3d.js';
 import { Audio } from './audio.js';
@@ -60,9 +61,9 @@ function labels() {
   const L = $('#labels'), base = Math.max(1, Math.floor(map.f - 6)); let k = 0;
   for (let n = base; n <= Math.min(TOTAL, base + 24); n++) {
     const [x, y, d] = map.nodeScreen(n); if (d < 1 || y < -40 || y > H + 40) continue;
-    const e = pool[k] || (pool[k] = L.appendChild(el('div', 'nl', '<i></i><u></u>'))); k++;
-    const st = db.stars[n] || 0, tag = n + ':' + st + ':' + db.next; if (e.tag !== tag) { e.tag = tag; const city = cityOf(n); e.className = 'nl ' + (n < db.next ? 'done' : n === db.next ? 'cur' : 'lock') + (isCapital(n) ? ' cap' : ''); e.firstChild.innerHTML = (city ? `<small>${city}</small>` : '') + n; e.lastChild.innerHTML = st ? [1, 2, 3].map((q) => svg('star', q <= st ? '' : 'off')).join('') : n > db.next && isCapital(n) ? svg('lock') : ''; }
-    const s = Math.min(1.35, 17 / d); e.style.transform = `translate(${x}px,${y}px) scale(${s})`; e.style.opacity = d > 33 ? 0 : 1; e.style.zIndex = 99 - (n - base); e.hidden = false;
+    const e = pool[k] || (pool[k] = L.appendChild(el('div', 'nl', '<i></i><u></u>'))); k++; e.hidden = false;
+    const st = db.stars[n] || 0, tag = n + ':' + st + ':' + db.next; if (e.tag !== tag) { e.tag = tag; e.className = 'nl ' + (n < db.next ? 'done' : n === db.next ? 'cur' : 'lock') + (isCapital(n) ? ' cap' : ''); e.firstChild.innerHTML = `<small>${lugarOf(n)}</small>${n}`; e.w = e.firstChild.offsetWidth / 2; e.lastChild.innerHTML = st ? [1, 2, 3].map((q) => svg('star', q <= st ? '' : 'off')).join('') : n > db.next && isCapital(n) ? svg('lock') : ''; }
+    const s = Math.min(1.2, 17 / d), m = Math.min(W / 2, e.w * s + 6); e.style.transform = `translate(${d > 30 ? x : Math.max(m, Math.min(W - m, x))}px,${y}px) scale(${s})`; e.style.opacity = d > 33 ? 0 : 1; e.style.zIndex = 99 - (n - base);
   }
   for (; k < pool.length; k++) pool[k].hidden = true;
   const s0 = stateOf(Math.max(1, Math.min(TOTAL, map.f - 4)));
@@ -73,7 +74,7 @@ function labels() {
 
 function showMap() {
   if (game) game.aborted = true; game = null; mode = 'map'; $('#game').hidden = true; $('#map').hidden = false; $('#labels').hidden = false; tool = null; labels.s = -1;
-  const n = Math.min(db.next, TOTAL); $('#bPlay').innerHTML = db.next > TOTAL ? 'Você chegou ao Chuí!' : `Jogar fase ${n}${isCapital(n) ? `<small>Desafio de capital: ${cityOf(n)}</small>` : ''}`; audio.music('mapa');
+  const n = Math.min(db.next, TOTAL); $('#bPlay').innerHTML = db.next > TOTAL ? 'Você chegou ao Chuí!' : `Jogar fase ${n}<small>${isCapital(n) ? 'Desafio de capital: ' : ''}${lugarOf(n)}</small>`; audio.music('mapa');
 }
 $('#bPlay').onclick = () => { audio.play('click'); openLevel(Math.min(db.next, TOTAL)); };
 $('#bHere').onclick = () => { audio.play('click'); map.f = Math.min(db.next, TOTAL) - 1.8; map.vel = 0; };
@@ -108,7 +109,7 @@ function openLevel(n) {
   const L = getLevel(n), st = db.stars[n] || 0, nw = FIRST[n] || NEWS[L.intro];
   const flow = L.flow.length > 1 ? `A direção muda a cada ${L.flowEvery} lances` : L.flow[0] === 'D' ? '' : 'Os doces chegam ' + flowSides(L.flow[0]);
   const cap = isCapital(n), T = cap ? '<span class="tierb cap">Desafio de capital</span>' : L.tier > 1 ? `<span class="tierb t${L.tier}">${L.tier === 3 ? 'Super difícil' : 'Difícil'}</span>` : '';
-  card(`<h2>${cityOf(n) || `Fase ${n}`}</h2>${cityOf(n) ? `<p class="sub">Fase ${n}, ${STATES[stateOf(n)].nome}</p>` : ''}${T}${stars(st)}<p>${L.goals.map((g) => gtext(L, g)).join('. ')}.</p><div class="goals">${L.goals.map((g) => `<div class="goal">${gicon(L, g)}${fmt(g.n)}</div>`).join('')}</div>${flow && !nw ? `<p><b>${flow}.</b></p>` : ''}${nw ? `<div class="novo"><b>${nw[0]}</b>${nw[1]}</div>` : ''}<p>${L.moves} lances</p>${cap && !st ? '<p><b>Vença e ganhe uma ajuda de cada.</b></p>' : ''}`,
+  card(`<h2>${lugarOf(n)}</h2><p class="sub">Fase ${n}, ${STATES[stateOf(n)].nome}</p>${T}${stars(st)}<p>${L.goals.map((g) => gtext(L, g)).join('. ')}.</p><div class="goals">${L.goals.map((g) => `<div class="goal">${gicon(L, g)}${fmt(g.n)}</div>`).join('')}</div>${flow && !nw ? `<p><b>${flow}.</b></p>` : ''}${nw ? `<div class="novo"><b>${nw[0]}</b>${nw[1]}</div>` : ''}<p>${L.moves} lances</p>${cap && !st ? '<p><b>Vença e ganhe uma ajuda de cada.</b></p>' : ''}`,
     [['Voltar', 'alt', close], ['Jogar', 'go', () => { close(); start(n); }]]);
 }
 
@@ -178,7 +179,7 @@ async function win(g) {
   if (s === 3 && old < 3) { const k = Object.keys(TOOLS)[(Math.random() * 4) | 0]; db.inv[k]++; gifts.push(k); }
   if (first && isCapital(n)) for (const k in TOOLS) { db.inv[k]++; gifts.push(k); }
   db.stars[n] = Math.max(old, s); db.best[n] = Math.max(db.best[n] || 0, g.score); if (first) db.next++; save(); audio.play('win'); buzz([30, 40, 60]);
-  const c = card(`<h2>${STATES[stateOf(n)].fala}</h2><p>Fase ${n} completa</p>${stars(0, true)}<p class="big-n">${fmt(g.score)}</p>${gifts.length ? `<div class="novo"><b>Você ganhou</b>${gifts.map((k) => TOOLS[k][1].split(':')[0]).join(', ')}</div>` : ''}`, [['Jogar de novo', 'alt', () => { close(); start(n); }], ['Seguir viagem', 'go', () => { close(); travel(n, first); }]]);
+  const c = card(`<h2>${STATES[stateOf(n)].fala}</h2><p>Fase ${n} completa: ${lugarOf(n)}</p>${stars(0, true)}<p class="big-n">${fmt(g.score)}</p>${gifts.length ? `<div class="novo"><b>Você ganhou</b>${gifts.map((k) => TOOLS[k][1].split(':')[0]).join(', ')}</div>` : ''}`, [['Jogar de novo', 'alt', () => { close(); start(n); }], ['Seguir viagem', 'go', () => { close(); travel(n, first); }]]);
   const sv = c.querySelectorAll('.stars svg'); for (let i = 0; i < s; i++) setTimeout(() => { sv[i].classList.add('on', 'pop'); audio.play('star', { i }); }, 700 + i * 320);
 }
 function travel(n, first) {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { Game, S, buildLanes, rng } from '../js/engine.js';
 import { getLevel, tier, TOTAL } from '../js/levels.js';
 import { botMove, play } from '../js/bot.js';
-import { STATES } from '../js/states.js';
+import { STATES, PER_STATE, CITY_POS } from '../js/states.js';
+import { lugarOf } from '../js/lugares.js';
 
 const t0 = Date.now();
 const check = (g, tag) => {
@@ -37,6 +38,14 @@ assert.equal(combo(S.ROW, S.COL).cells.length, 11, 'linha + coluna');
 assert.equal(combo(S.ROW, S.BOMB).cells.length, 27, 'três linhas e três colunas');
 assert(combo(S.BOMB, S.BOMB).cells.length >= 25, 'explosão 5×5');
 assert(combo(S.COLOR, S.NONE).cells.length >= 6, 'brigadeirão limpa uma cor');
+
+// lugares: um nome por parada, sem repetir dentro do estado, e as cidades de states.js nos seus postos
+for (let i = 0; i < STATES.length; i++) {
+  const nomes = Array.from({ length: PER_STATE }, (_, k) => lugarOf(i * PER_STATE + k + 1)), uf = STATES[i].uf;
+  assert(nomes.every((x) => x && x === x.trim() && x.length <= 25), uf + ' lugar vazio ou longo'); assert.equal(new Set(nomes).size, PER_STATE, uf + ' lugar repetido');
+  assert.equal(nomes[0], STATES[i].inicio); CITY_POS.forEach((q, k) => assert.equal(nomes[q - 1], STATES[i].cidades[k]));
+}
+assert.equal(lugarOf(1), 'Oiapoque'); assert.equal(lugarOf(TOTAL), 'Chuí');
 
 // 2. as 999 fases: estrutura, igualdade entre execuções e partidas completas
 const modes = {}, goals = {}, wins = [[0, 0], [0, 0], [0, 0], [0, 0]];

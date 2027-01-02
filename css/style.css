@@ -35,7 +35,7 @@ h1,h2,.num{font-family:Chango,Baloo,sans-serif;font-weight:400;line-height:1.05}
 #labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .nl{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
 .nl i{position:absolute;transform:translate(-50%,-100%);min-width:46px;padding:4px 10px 5px;border-radius:11px;background:#fff;box-shadow:inset 0 0 0 3px var(--sol),0 3px 7px #3d1b0d55;font:400 19px/1 Chango,sans-serif;color:var(--choco);white-space:nowrap;text-align:center}
-.nl i small{display:block;font:800 14px/1.1 Baloo,sans-serif}
+.nl i small{display:block;font:800 14px/1.05 Baloo,sans-serif;width:max-content;max-width:124px;margin:0 auto 1px;text-wrap:balance;white-space:normal}
 .nl.cur i{background:var(--rosa);color:#fff;box-shadow:inset 0 0 0 3px #fff,0 3px 9px #3d1b0d66}.nl.lock i{background:#e9e4da;color:#6c625b;box-shadow:0 2px 5px #3d1b0d44}
 .nl.cap i{background:#7a22b8;color:#fff;box-shadow:inset 0 0 0 3px var(--sol),0 4px 10px #3d1b0d66;padding:6px 14px 7px}
 .nl u{position:absolute;top:-6px;transform:translateX(-50%);display:flex;text-decoration:none}.nl u svg{width:17px;height:17px;color:var(--sol);stroke:#7a3d00;filter:drop-shadow(0 1px 0 #7a3d00) drop-shadow(0 0 1px #7a3d00)}.nl u svg.off{color:#cdbb9c}.nl.lock u svg{color:#fff}
@@ -83,7 +83,7 @@ h1,h2,.num{font-family:Chango,Baloo,sans-serif;font-weight:400;line-height:1.05}
 }
 @media (orientation:landscape) and (max-height:480px){
   #game{grid-template-columns:140px 1fr 70px}.hud{padding:8px;gap:6px}.moves{width:66px;height:66px}.moves b{font-size:26px}.moves span{font-size:12px}.goal{font-size:16px}.goal img,.goal svg{width:32px;height:32px}.tools{gap:7px}.tool{width:54px;height:54px}.tool svg,.tool img{width:36px;height:36px}
-  .card{width:min(600px,100%);padding:14px 20px}.stars.big svg{width:54px;height:54px}.mapfoot{bottom:calc(8px + var(--sb))}.go{min-height:48px}
+  .card{width:min(600px,100%);padding:14px 20px 0}.card .row{position:sticky;bottom:0;margin-top:6px;padding:6px 0 12px;background:var(--creme);z-index:2}.stars.big svg{width:54px;height:54px}.mapfoot{bottom:calc(8px + var(--sb))}.go{min-height:48px}
   #title p{margin-top:8px;font-size:17px}#title .go{min-height:54px}
 }
 @media (min-width:700px) and (min-height:700px){.tool{width:76px;height:76px}.tool svg,.tool img{width:52px;height:52px}.nl i{font-size:22px}.nl u svg{width:19px;height:19px}}
