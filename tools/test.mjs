@@ -30,13 +30,12 @@ assert.deepEqual(made([6, 7, 9, 14], 14, 8), [S.COL], 'quatro em linha');
 assert.deepEqual(made([1, 7, 19, 14], 14, 13), [S.ROW], 'quatro em coluna');
 assert.deepEqual(made([6, 7, 9, 10, 14], 14, 8), [S.COLOR], 'cinco em linha');
 assert.deepEqual(made([6, 7, 9, 14, 20], 9, 8), [S.BOMB], 'L');
-assert.deepEqual(made([0, 7, 12, 13], 0, 6), [S.BIRD], 'quadrado vira beija-flor');
+assert.equal(make([0, 7, 12, 13]).swap(0, 6), null, 'quadrado não conta como combinação');
 const combo = (s1, s2) => { const g = make([]); g.p[14].s = s1; g.p[15].s = s2; if (s1 === S.COLOR) g.p[14].t = -1; if (s2 === S.COLOR) g.p[15].t = -1; return first(g.swap(14, 15)); };
 assert.equal(combo(S.COLOR, S.COLOR).cells.length, 36, 'dois brigadeirões limpam tudo');
 assert.equal(combo(S.ROW, S.COL).cells.length, 11, 'linha + coluna');
 assert.equal(combo(S.ROW, S.BOMB).cells.length, 27, 'três linhas e três colunas');
 assert(combo(S.BOMB, S.BOMB).cells.length >= 25, 'explosão 5×5');
-assert.equal(combo(S.BIRD, S.BIRD).blasts.filter((b) => b.kind === 'bird').length, 3);
 assert(combo(S.COLOR, S.NONE).cells.length >= 6, 'brigadeirão limpa uma cor');
 
 // 2. as 999 fases: estrutura, igualdade entre execuções e partidas completas

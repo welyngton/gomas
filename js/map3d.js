@@ -1,31 +1,22 @@
-// Mapa de estrada: 999 fases numa rodovia que vai do Oiapoque ao Chuí.
+// Mapa de estrada: 999 paradas numa rodovia que vai do Oiapoque ao Chuí.
 import { THREE, Builder, geo, Batch, candyMaterial, gfx } from './gfx.js';
-import { sweetGeo, SWEETS } from './sweets.js';
+import { sweetGeo } from './sweets.js';
 import { rng } from './engine.js';
-import { STATES, BIOMES, PER_STATE, stateOf } from './states.js';
+import { STATES, PER_STATE, stateOf, posOf, cityOf, isCapital, scenery } from './states.js';
+import { SHOPS, SHOP_SET, DECOR, FAR, BICHOS, kombi, CARGA } from './cenario.js';
 
-const SP = 2.15, V3 = THREE.Vector3;
-export const roadX = (n) => 1.75 * Math.sin(n * 0.52) + 0.75 * Math.sin(n * 0.21 + 1);
-const zOf = (n) => -n * SP;
+const SP = 2.4, V3 = THREE.Vector3;
+export const roadX = (n) => 0.85 * Math.sin(n * 0.52) + 0.45 * Math.sin(n * 0.21 + 1);
+const zOf = (n) => -n * SP, sideOf = (n) => (n % 2 ? -1 : 1);
+const shopX = (n) => roadX(n) + sideOf(n) * (isCapital(n) ? 2.05 : 1.85);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 const mat = (x, y, z, ry = 0, s = 1, rx = 0) => M.compose(new V3(x, y, z), Q.setFromEuler(E.set(rx, ry, 0, 'YXZ')), new V3(s, s, s));
 const W = '#fff6e6';
+const shopKind = (n) => { if (isCapital(n)) return 'capital'; if (cityOf(n)) return 'padaria'; const set = SHOP_SET[STATES[stateOf(n)].bioma]; return set[(n * 7 + (n >> 2)) % set.length]; };
+const SMALL = { bush: 1, capim: 1, rock: 1, cupim: 1, hortensia: 1, girassol: 1, cafe: 1, cactus: 1, sol: 1, cana: 1, vitoria: 1, parreira: 1 };
+const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
-const DECOR = {
-  tree(b) { b.add(geo.cyl(0.1, 0.16, 1, 7), '#7a4f2c', { r: 0.9, at: [0, 0.5, 0] }); for (const [x, y, z, r] of [[0, 1.45, 0, 0.62], [0.4, 1.2, 0.1, 0.42], [-0.38, 1.25, 0.12, 0.45]]) b.add(geo.ball(r, 9), y > 1.4 ? '#3fae55' : '#2d9449', { r: 0.8, at: [x, y, z] }); },
-  sumauma(b) { b.add(geo.cyl(0.13, 0.34, 2.4, 7), '#8d6a45', { r: 0.9, at: [0, 1.2, 0] }); b.add(geo.ball(1, 11), '#1f8d47', { r: 0.8, scale: [1.15, 0.5, 1.15], at: [0, 2.6, 0] }); b.add(geo.ball(0.7, 9), '#35a957', { r: 0.8, scale: [1.1, 0.5, 1.1], at: [0.25, 3, 0.1] }); },
-  palm(b) { for (let k = 0; k < 6; k++) b.add(geo.cyl(0.085 - k * 0.004, 0.1 - k * 0.004, 0.42, 7), k % 2 ? '#a97b4b' : '#94683c', { r: 0.9, at: [k * k * 0.018, 0.2 + k * 0.38, 0], rot: [0, 0, -k * 0.045] }); for (let k = 0; k < 8; k++) { const a = k * 0.785, g = geo.ball(0.5, 8); g.scale(1, 0.07, 0.24); g.translate(0.48, 0, 0); g.rotateZ(-0.42); g.rotateY(a); b.add(g, k % 2 ? '#2fae57' : '#57c763', { r: 0.6, at: [0.47, 2.42, 0] }); } for (const a of [0, 2, 4]) b.add(geo.ball(0.11, 8), '#7a4a22', { at: [0.47 + Math.cos(a) * 0.14, 2.28, Math.sin(a) * 0.14] }); },
-  ipe(b) { b.add(geo.cyl(0.07, 0.13, 1.1, 7), '#6d4a33', { r: 0.9, at: [0, 0.55, 0] }); for (const [x, y, z, r] of [[0, 1.55, 0, 0.55], [0.42, 1.35, 0, 0.38], [-0.4, 1.4, 0.1, 0.4], [0.05, 1.3, 0.38, 0.36]]) b.add(geo.ball(r, 9), '#ffc61a', { r: 0.8, sugar: 0.3, at: [x, y, z] }); },
-  iperosa(b) { b.add(geo.cyl(0.07, 0.13, 1.1, 7), '#6d4a33', { r: 0.9, at: [0, 0.55, 0] }); for (const [x, y, z, r] of [[0, 1.55, 0, 0.55], [0.42, 1.35, 0, 0.38], [-0.4, 1.4, 0.1, 0.4]]) b.add(geo.ball(r, 9), '#ff7db8', { r: 0.8, sugar: 0.3, at: [x, y, z] }); },
-  cactus(b) { const c = '#3f9d52'; b.add(geo.cap(0.17, 1.3, 9), c, { r: 0.7, at: [0, 0.8, 0] }); for (const s of [-1, 1]) { const g = geo.cap(0.1, 0.24, 7); g.rotateZ(1.57); b.add(g, c, { r: 0.7, at: [s * 0.28, 0.65 + s * 0.15, 0] }); b.add(geo.cap(0.1, 0.42, 7), c, { r: 0.7, at: [s * 0.44, 0.95 + s * 0.15, 0] }); } b.add(geo.ball(0.09, 7), '#ff4f8f', { at: [0, 1.65, 0] }); },
-  araucaria(b) { b.add(geo.cyl(0.07, 0.13, 2.3, 7), '#6b4630', { r: 0.9, at: [0, 1.15, 0] }); for (let k = 0; k < 3; k++) { const r = 0.95 - k * 0.22, g = geo.cone(r, 0.34, 11); g.rotateX(Math.PI); b.add(g, k % 2 ? '#2b7d52' : '#1f6b47', { r: 0.8, at: [0, 2.05 + k * 0.3, 0] }); } },
-  bush(b) { for (const [x, z, r] of [[0, 0, 0.34], [0.3, 0.08, 0.24], [-0.27, 0.1, 0.26]]) b.add(geo.ball(r, 8), '#5cb84f', { r: 0.85, at: [x, r * 0.7, z] }); for (const [x, y, z] of [[0.1, 0.5, 0.2], [-0.2, 0.38, 0.28], [0.33, 0.35, 0.26]]) b.add(geo.ball(0.06, 6), '#ff5c9e', { at: [x, y, z] }); },
-  rock(b) { b.add(new THREE.DodecahedronGeometry(0.42), '#c48a62', { r: 0.95, scale: [1.2, 0.75, 1], at: [0, 0.2, 0] }); b.add(new THREE.DodecahedronGeometry(0.24), '#a9714d', { r: 0.95, at: [0.45, 0.1, 0.2] }); },
-  sol(b) { b.add(geo.cyl(0.03, 0.03, 1.3, 6), '#ffffff', { at: [0, 0.65, 0] }); const g = geo.cone(0.72, 0.36, 12).toNonIndexed(); b.add(g, (x, y, z) => ((Math.floor((Math.atan2(z, x) + 3.2) / 0.5236) % 2) ? '#ff4f6e' : '#ffffff'), { r: 0.6, at: [0, 1.35, 0] }); b.add(geo.box(0.9, 0.05, 0.4), '#35b8d6', { at: [0.5, 0.06, 0.5], rot: [0, 0.4, 0] }); },
-  casa(b) { b.add(geo.box(0.9, 0.7, 0.8), '#fff4df', { r: 0.8, at: [0, 0.35, 0] }); const g = geo.cone(0.82, 0.46, 4); g.rotateY(0.785); b.add(g, '#d9603a', { r: 0.8, at: [0, 0.92, 0] }); b.add(geo.box(0.2, 0.42, 0.04), '#2f7fc4', { at: [0, 0.21, 0.41] }); for (const x of [-0.28, 0.28]) b.add(geo.box(0.17, 0.2, 0.04), '#2f7fc4', { at: [x, 0.43, 0.41] }); },
-};
-const BIODECOR = { amazonia: ['sumauma', 'sumauma', 'palm', 'tree', 'bush'], pantanal: ['iperosa', 'palm', 'tree', 'bush'], cerrado: ['ipe', 'ipe', 'bush', 'rock', 'casa'], caatinga: ['cactus', 'cactus', 'rock', 'bush', 'casa'], litoral: ['palm', 'palm', 'sol', 'bush', 'casa'], serra: ['tree', 'ipe', 'casa', 'bush', 'tree'], sul: ['araucaria', 'araucaria', 'tree', 'casa', 'rock'] };
-
+// marcos de cada estado
 const win = (b, xs, ys, z, w, h, c) => { for (const x of xs) for (const y of ys) b.add(geo.box(w, h, 0.05), c, { r: 0.3, at: [x, y, z] }); };
 const LAND = {
   forte(b) { b.add(geo.cyl(1.7, 1.95, 0.9, 4), '#d9b58a', { r: 0.9, at: [0, 0.45, 0], rot: [0, 0.785, 0] }); for (const [x, z] of [[1.3, 1.3], [-1.3, 1.3], [1.3, -1.3], [-1.3, -1.3]]) { b.add(geo.cyl(0.3, 0.42, 1.25, 8), '#c79d6e', { r: 0.9, at: [x, 0.62, z] }); b.add(geo.cone(0.36, 0.4, 8), W, { at: [x, 1.45, z] }); } b.add(geo.box(0.5, 0.65, 0.3), '#6b4426', { at: [0, 0.33, 1.4] }); },
@@ -51,81 +42,94 @@ const LAND = {
   estufa(b) { const f = '#e9f3f6'; for (const [x, r] of [[-1.15, 0.6], [0, 0.95], [1.15, 0.6]]) { b.add(geo.cyl(r, r, r * 1.05, 14), '#a8e0d8', { r: 0.05, glass: 0.5, at: [x, r * 0.52, 0] }); b.add(new THREE.SphereGeometry(r, 14, 7, 0, 6.3, 0, 1.57), '#8fd6cc', { r: 0.05, glass: 0.5, at: [x, r * 1.05, 0] }); for (let k = 0; k < 7; k++) { const a = k * 0.898; b.add(geo.cyl(0.02, 0.02, r * 1.05, 4), f, { at: [x + Math.cos(a) * r, r * 0.52, Math.sin(a) * r] }); const t = geo.torus(r, 0.02, 4, 10, 1.57); t.rotateY(a); b.add(t, f, { at: [x, r * 1.05, 0] }); } b.add(geo.ball(0.07, 6), f, { at: [x, r * 2.07, 0] }); } for (let k = 0; k < 6; k++) b.add(geo.ball(0.2, 7), k % 2 ? '#ff5c9e' : '#4fae45', { at: [-1.5 + k * 0.6, 0.12, 1.3] }); },
 };
 
-function kombi() {
-  const b = new Builder(), body = geo.rbox(1.25, 0.42, 0.72, 0.16); b.add(body, '#ff4f8f', { r: 0.18, at: [0, 0.42, 0] });
-  b.add(geo.rbox(1.18, 0.4, 0.66, 0.18), '#fffaf0', { r: 0.18, at: [-0.01, 0.78, 0] });
-  b.add(geo.rbox(1.24, 0.08, 0.74, 0.06), '#fffaf0', { r: 0.18, at: [0, 0.56, 0] });
-  for (const s of [-1, 1]) for (const x of [-0.4, -0.08, 0.26]) b.add(geo.box(0.25, 0.2, 0.02), '#3b6f86', { r: 0.05, at: [x, 0.8, s * 0.335] });
-  b.add(geo.box(0.02, 0.22, 0.52), '#3b6f86', { r: 0.05, at: [0.585, 0.8, 0] });
-  for (const z of [-0.22, 0.22]) b.add(geo.ball(0.07, 9), '#fff6c0', { r: -1, at: [0.625, 0.42, z] });
-  for (const s of [-1, 1]) for (const x of [-0.37, 0.37]) { const w = geo.cyl(0.17, 0.17, 0.13, 14); w.rotateX(1.57); b.add(w, '#26282c', { r: 0.7, at: [x, 0.17, s * 0.31] }); const h = geo.cyl(0.08, 0.08, 0.15, 10); h.rotateX(1.57); b.add(h, '#eef2f4', { r: 0.1, at: [x, 0.17, s * 0.31] }); }
-  b.add(geo.box(0.9, 0.04, 0.56), '#a8703c', { at: [-0.05, 1.0, 0] });
-  for (const [x, z, c] of [[-0.35, -0.1, '#3d1b0d'], [-0.1, 0.12, '#fff3dc'], [0.15, -0.08, '#ffc400'], [-0.1, -0.16, '#ff5c9e'], [0.28, 0.14, '#1fae1a'], [-0.35, 0.16, '#f26a00']]) b.add(geo.ball(0.14, 10), c, { r: 0.2, at: [x, 1.13, z] });
-  return b.build();
-}
 
 export class Map3D {
   constructor() {
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 140); this.mat = candyMaterial({ bend: true, env: 0.45 });
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, 0.3, 140); this.mat = candyMaterial({ bend: true, env: 0.45 });
     this.scene.fog = new THREE.Fog('#ffffff', 30, 62);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#c9a98a', 1.5)); const d = new THREE.DirectionalLight('#fff0d6', 2.2); d.position.set(-6, 10, 6); this.scene.add(d);
-    this.sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() } }, vertexShader: 'varying float y; void main(){ y=position.y*.5+.5; gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: 'varying float y; uniform vec3 a,b; void main(){ gl_FragColor=vec4(mix(b,a,smoothstep(.66,1.,y)),1.);\n#include <colorspace_fragment>\n}' }));
+    const U = { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, hor: { value: 0.66 }, sun: { value: new THREE.Vector4(0.5, 0.5, 1, 0) } };
+    this.sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: U, vertexShader: 'varying vec2 p; void main(){ p=position.xy*.5+.5; gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: `varying vec2 p; uniform vec3 a,b; uniform float hor; uniform vec4 sun; // sun: x, y, proporção da tela, força
+      void main(){ vec3 c=mix(b,a,smoothstep(hor,1.,p.y)); vec2 q=(p-sun.xy)*vec2(sun.z,1.); float r=length(q), k=max(1.,sun.z);
+      c=mix(c,vec3(1.,.93,.72),sun.w*.55*exp(-r*3.2/k)); c=mix(c,vec3(1.,.9,.5),sun.w*(1.-smoothstep(.135,.14,r)));
+      gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` }));
     this.sky.frustumCulled = false; this.sky.renderOrder = -10; this.scene.add(this.sky);
-    this.chunks = new Map(); this.f = 1; this.vel = 0; this.decorGeo = {}; this.time = 0;
-    this.van = new THREE.Mesh(kombi(), this.mat); this.van.frustumCulled = false; this.scene.add(this.van); this.vanN = 1;
-    const nb = new Builder(); nb.add(geo.cyl(0.72, 0.62, 0.22, 28), '#ffffff', { r: 0.25, at: [0, 0.12, 0] }); nb.add(geo.torus(0.66, 0.07, 8, 30), '#fff6e6', { r: 0.2, rot: [1.57, 0, 0], at: [0, 0.23, 0] });
-    this.nodeGeo = nb.build(); this.nodes = {};
-    for (const [k, c] of Object.entries({ done: '#ffb31a', cur: '#ff2f7e', lock: '#a9b4b8', hard: '#9c3fd6' })) { const g = this.nodeGeo.clone(), a = g.attributes.color, C = new THREE.Color(c); for (let i = 0; i < a.count; i++) if (a.getX(i) > 0.99 && a.getZ(i) > 0.99) a.setXYZ(i, C.r, C.g, C.b); this.nodes[k] = new Batch(g, this.mat, 60, this.scene); }
+    this.chunks = new Map(); this.f = 1; this.vel = 0; this.geos = {}; this.time = 0; this.title = false;
+    this.van = new THREE.Group(); const body = new THREE.Mesh(kombi(), this.mat); body.frustumCulled = false; this.van.add(body); const sh = new Builder(); sh.add(geo.cyl(0.5, 0.5, 0.004, 26), '#35333f', { r: 1, scale: [1.7, 1, 0.94] }); this.shade = new THREE.Mesh(sh.build(), this.mat); this.shade.frustumCulled = false; this.scene.add(this.shade); this.scene.add(this.van); this.vanN = 1;
+    for (const [k, x, y, z, s] of CARGA) { const m = new THREE.Mesh(sweetGeo(k, gfx.low), this.mat); m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.set(0, -2.2, 0); m.rotateX(-0.5); m.frustumCulled = false; this.van.add(m); }
+    this.shops = {}; for (const k in SHOPS) { const b = new Builder(); SHOPS[k](b); this.shops[k] = new Batch(b.build(), this.mat, 24, this.scene); }
     const cb = new Builder(); for (const [x, y, r] of [[0, 0, 0.9], [0.9, -0.15, 0.65], [-0.9, -0.1, 0.7], [0.3, 0.4, 0.6]]) cb.add(geo.ball(r, 12), '#ffffff', { r: 1, at: [x, y, 0] }); this.clouds = new Batch(cb.build(), this.mat, 12, this.scene);
   }
 
-  height(x, s, z) { const d = Math.max(0, Math.abs(x) - 5.5); if (STATES[s].bioma === 'litoral' && x > 6) return -0.25; if (STATES[s].bioma === 'amazonia' && x < -6.5 && x > -11.5) return -0.3; return d * 0.13 * (1 + Math.sin(x * 0.7 + z * 0.35)) + Math.min(d, 1) * 0.35 * Math.sin(z * 0.6 + x); }
+  // mar à direita no litoral, rio à esquerda na Amazônia e no Pantanal; some perto da divisa se o vizinho não tem
+  water(x, s, z) {
+    const b = STATES[s].bioma, kind = b === 'litoral' ? 1 : b === 'amazonia' || b === 'pantanal' ? 2 : 0; if (!kind) return 0;
+    const wet = (q) => { const t = STATES[q]?.bioma; return kind === 1 ? t === 'litoral' : t === 'amazonia' || t === 'pantanal'; }, a = zOf(s * PER_STATE + 0.5), c = zOf((s + 1) * PER_STATE + 0.5);
+    let e = 1; if (s && !wet(s - 1)) e = Math.min(e, smooth((a - z) / 9)); if (!wet(s + 1)) e = Math.min(e, smooth((z - c) / 9)); const off = (1 - e) * 30;
+    if (kind === 1) return x - (4.5 + 0.35 * Math.sin(z * 0.5) + off); const m = 0.5 * Math.sin(z * 0.28); return Math.min(-4.5 + m - off - x, x + 9.5 - m + off);
+  }
+  height(x, s, z) { const w = this.water(x, s, z); if (w > 0) return -Math.min(0.3, w * 0.5); const d = Math.max(0, Math.abs(x) - 4.5); return Math.min(d, 9) * 0.13 * (1 + Math.sin(x * 0.7 + z * 0.35)) * (w < 0 && w > -2 ? -w / 2 : 1); }
+  model(k) { if (!this.geos[k]) { const q = new Builder(); (k[0] === '@' ? BICHOS[k.slice(1)] : DECOR[k])(q); this.geos[k] = q.build(); } return this.geos[k]; }
 
   chunk(s) {
-    if (this.chunks.has(s)) return; const grp = new THREE.Group(), st = STATES[s], B = BIOMES[st.bioma], r = rng(s * 991 + 5), n0 = s * PER_STATE + 0.5, n1 = (s + 1) * PER_STATE + 0.5 + (s === 26 ? 12 : 0), a0 = s === 0 ? -10 : n0;
-    const b = new Builder(), z0 = zOf(a0), z1 = zOf(n1), L = z0 - z1, seg = Math.round(L / 1.5);
-    const g = new THREE.PlaneGeometry(90, L, 50, seg); g.rotateX(-Math.PI / 2); g.translate(0, 0, (z0 + z1) / 2); const P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) P.setY(i, this.height(P.getX(i), s, P.getZ(i))); g.computeVertexNormals();
-    const A = new THREE.Color(), B2 = new THREE.Color(), nx = STATES[s + 1] && BIOMES[STATES[s + 1].bioma];
-    b.add(g, (x, y, z) => { if (st.bioma === 'litoral' && x > 6) return x < 8 ? '#9fe8e0' : B.water; if (st.bioma === 'amazonia' && x < -6.5 && x > -11.5) return B.water; A.set(Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 0.8 - x * 0.4) > 0.3 ? B.ground2 : B.ground); if (nx) { const t = Math.max(0, 1 - (z - z1) / 9); A.lerp(B2.set(nx.ground), t); } return '#' + A.getHexString(); }, { r: 0.95 });
-    // estrada com faixas
-    const strip = (off, w, y, c, dash) => { const pos = [], nor = [], ix = []; let k = 0; const st2 = 0.125; for (let n = a0; n < n1 - 1e-6; n += st2) { if (dash && Math.floor(n * 4) % 2) continue; for (const q of [n, n + st2]) { const x = roadX(q), dx = (roadX(q + 0.05) - roadX(q - 0.05)) / 0.1, l = Math.hypot(dx, SP), px = SP / l, pz = dx / l; for (const e of [-1, 1]) { const o = off + (e * w) / 2; pos.push(x + px * o, y, zOf(q) + pz * o); nor.push(0, 1, 0); } } ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); k += 4; } const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); e.setIndex(ix); b.add(e, c, { r: 0.9 }); };
-    strip(0, 2.3, 0.02, '#e8cf9f'); strip(0, 1.85, 0.05, '#4b5058'); strip(-0.8, 0.07, 0.07, '#ffffff'); strip(0.8, 0.07, 0.07, '#ffffff'); strip(0, 0.09, 0.07, '#ffce1f', true);
-    // portal da divisa e marco do estado
-    const gx = roadX(n0 + 0.2), gz = zOf(n0 + 0.2), pole = (x) => { b.add(geo.cyl(0.07, 0.09, 2.5, 8), '#dfe5e8', { at: [x, 1.25, gz] }); b.add(geo.ball(0.16, 8), '#ffcf3f', { r: 0.1, at: [x, 2.55, gz] }); };
-    pole(gx - 1.55); pole(gx + 1.55);
-    const lb = new Builder(); LAND[st.marco](lb); const side = s % 2 ? 1 : -1, land = new THREE.Mesh(lb.build(), this.mat); const ln = n0 + 3.5; land.position.set(roadX(ln) + side * 4.1, 0.05, zOf(ln)); land.rotation.y = -side * 0.35; land.scale.setScalar(1.05); land.frustumCulled = false; grp.add(land);
+    if (this.chunks.has(s)) return; const grp = new THREE.Group(), st = STATES[s], B = scenery(s), r = rng(s * 991 + 5), n0 = s * PER_STATE + 0.5, n1 = (s + 1) * PER_STATE + 0.5 + (s === 26 ? 12 : 0), a0 = s === 0 ? -14 : n0;
+    const b = new Builder(), z0 = zOf(a0), z1 = zOf(n1), L = z0 - z1, seg = Math.round(L / 1.2);
+    const g = new THREE.PlaneGeometry(2, L, 64, seg); g.rotateX(-Math.PI / 2); g.translate(0, 0, (z0 + z1) / 2); const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const u = P.getX(i), x = Math.sign(u) * (Math.abs(u) * 12 + Math.abs(u) ** 4 * 36); P.setX(i, x); P.setY(i, this.height(x, s, P.getZ(i))); } g.computeVertexNormals();
+    const A = new THREE.Color(), B2 = new THREE.Color(), nx = STATES[s + 1] && scenery(s + 1);
+    b.add(g, (x, y, z) => {
+      const w = this.water(x, s, z); if (w > 0.55) return B.water; if (w > 0) return st.bioma === 'litoral' ? '#a5ece3' : '#8fc7c4'; if (w > -0.9 && w < 0) return st.bioma === 'litoral' ? '#ffeec4' : '#d9c38c';
+      const q = Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 0.8 - x * 0.4); A.set(q > 0.3 ? B.ground2 : B.ground); if (nx) A.lerp(B2.set(q > 0.3 ? nx.ground2 : nx.ground), Math.max(0, 1 - (z - z1) / 9)); return '#' + A.getHexString();
+    }, { r: 0.95 });
+    // estrada: acostamento de terra, guia clara, asfalto e só a faixa central tracejada
+    const strip = (off, w, y, c, dash) => { const pos = [], nor = [], ix = []; let k = 0; const st2 = 0.125; for (let n = a0; n < n1 - 1e-6; n += st2) { if (dash && ((Math.round((n - 0.5) / st2) % 4) + 4) % 4 > 1) continue; for (const q of [n, n + st2]) { const x = roadX(q), dx = (roadX(q + 0.05) - roadX(q - 0.05)) / 0.1, l = Math.hypot(dx, SP), px = SP / l, pz = dx / l; for (const e of [-1, 1]) { const o = off + (e * w) / 2; pos.push(x + px * o, y, zOf(q) + pz * o); nor.push(0, 1, 0); } } ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); k += 4; } const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); e.setIndex(ix); b.add(e, c, { r: 0.9 }); };
+    const DIRT = '#dcb983'; strip(0, 2.1, 0.02, DIRT); strip(0, 1.72, 0.045, '#fff1d6'); strip(0, 1.58, 0.06, '#565466'); for (const o of [-0.4, 0.4]) strip(o, 0.3, 0.066, '#615f72'); strip(0, 0.085, 0.074, '#ffcf33', true);
+    for (let n = Math.ceil(a0 < 1 ? 1 : a0); n <= Math.min(999, n1); n++) { const sd = sideOf(n), big = isCapital(n) ? 1.35 : 1; b.add(geo.cyl(1.12 * big, 1.12 * big, 0.02, 22), DIRT, { r: 0.95, scale: [1, 1, 0.82], at: [shopX(n), 0.018, zOf(n) + 0.1] }); b.add(geo.box(1.1, 0.02, 0.7), DIRT, { r: 0.95, at: [roadX(n) + sd * 1.15, 0.019, zOf(n) + 0.25] }); }
+    // portal da divisa
+    const gx = roadX(n0), gz = zOf(n0); for (const q of [-1, 1]) { const x = gx + q * 1.12; b.add(geo.cyl(0.07, 0.09, 2.9, 8), '#ffffff', { at: [x, 1.45, gz] }); for (let k = 0; k < 5; k++) b.add(geo.cyl(0.085, 0.09, 0.28, 8), '#ff2f7e', { at: [x, 0.3 + k * 0.62, gz] }); b.add(geo.ball(0.17, 10), '#ffcf3f', { r: 0.1, at: [x, 2.98, gz] }); }
     const m = new THREE.Mesh(b.build(), this.mat); m.frustumCulled = false; grp.add(m);
-    // vegetação e doces gigantes
-    const lots = {}, put = (k, x, z, ry, sc, rx = 0) => { (lots[k] ||= []).push([x, this.height(x, s, z), z, ry, sc, rx]); };
-    const cnt = gfx.low ? 80 : 130; for (let k = 0; k < cnt; k++) { const t = BIODECOR[st.bioma][(r() * BIODECOR[st.bioma].length) | 0], near = { sumauma: 4, palm: 2.7, araucaria: 3, tree: 2.8, casa: 2.6 }[t] || 2.1, n = n0 + r() * PER_STATE, far = r(), sd = r() < 0.5 ? -1 : 1, x = roadX(n) + sd * (near + far * far * 15); if (Math.abs(n - ln) < 2.2 && sd === side && Math.abs(x) < 9) continue; if (st.bioma === 'litoral' && x > 5.5) continue; if (st.bioma === 'amazonia' && x < -6 && x > -12) continue; put(t, x, zOf(n), r() * 6.28, 0.75 + r() * 0.6); }
-    const sk = Object.keys(SWEETS).filter((k) => k !== 'brigadeirao' && k !== 'coco');
-    for (let k = 0; k < 7; k++) { const n = n0 + 7 + k * 4.3 + r(), sd = (k + s) % 2 ? 1 : -1; put('*' + sk[(s * 3 + k) % sk.length], roadX(n) + sd * 2.5, zOf(n), sd * -0.3, 1.5, -0.9); }
+    // em frente a cada parada: marco do estado, bicho, doce gigante da terra ou planta
+    const lots = {}, put = (k, x, z, ry, sc, rx = 0) => { (lots[k] ||= []).push([x, Math.max(0, this.height(x, s, z)), z, ry, sc, rx]); };
+    const small = st.decor.filter((k) => SMALL[k]), cap = n0 - 0.5 + st.cap, mk = n0 - 0.5 + st.marcoPos; let bi = 0, di = 0;
+    for (let n = Math.ceil(n0); n <= Math.min(999, n0 + PER_STATE); n++) {
+      const sd = -sideOf(n), x = roadX(n) + sd * 1.95, z = zOf(n);
+      if (n === mk) { const lb = new Builder(); LAND[st.marco](lb); const o = new THREE.Mesh(lb.build(), this.mat); o.position.set(roadX(n) + sd * 2.75, 0.03, z - 0.1); o.rotation.y = -sd * 0.3; o.scale.setScalar(0.74); o.frustumCulled = false; grp.add(o); continue; }
+      if (n === cap) { put('predio', x + sd * 0.5, z - 0.2, -sd * 0.3, 0.85); continue; }
+      const k = n % 4; if (k === 1) put('*' + st.doces[di++ % st.doces.length], x - sd * 0.1, z, -sd * 0.3, 1.25, -0.75); else if (k === 3 && small.length) { put(small[bi % small.length], x + sd * 0.2, z, r() * 6, 0.95); } else put('@' + st.bichos[bi++ % st.bichos.length], x + sd * 0.15, z, (sd > 0 ? Math.PI - 0.5 : -0.5), 1.25);
+    }
+    for (const n of [12, 24, 37]) for (let k = 0; k < 7; k++) { const q = n0 - 0.5 + n + (k % 4) * 0.55 - 0.9, sd = k < 4 ? sideOf(n) : -sideOf(n); if (q > 999.9 || (sd === -sideOf(n) && n === st.marcoPos)) continue; put(n === st.cap && k % 3 === 0 ? 'predio' : 'casa', roadX(q) + sd * (3.9 + (k % 2) * 1.1), zOf(q), -sd * 0.3, 0.8); }
+    const cnt = gfx.low ? 90 : 150; for (let k = 0; k < cnt; k++) { const t = st.decor[(r() * st.decor.length) | 0], n = n0 + r() * PER_STATE, far = r(), sd = r() < 0.5 ? -1 : 1, x = roadX(n) + sd * ((FAR[t] || 3.5) + far * far * 15), z = zOf(n), w = this.water(x, s, z); if (w > -0.7 && w !== 0 && !(t === 'vitoria' && w > 0.8)) continue; if (t === 'vitoria' && w <= 0 && far < 0.7) continue; if (Math.abs(n - mk) < 1.6 && sd === -sideOf(mk) && Math.abs(x) < 7) continue; (lots[t] ||= []).push([x, w > 0 ? 0 : this.height(x, s, z), z, t === 'casa' || t === 'parreira' || t === 'girassol' ? -sd * 0.3 : r() * 6.28, 0.75 + r() * 0.5, 0]); }
+    grp.bichos = [];
     for (const k in lots) {
-      let ge; if (k[0] === '*') ge = sweetGeo(k.slice(1), gfx.low); else { if (!this.decorGeo[k]) { const q = new Builder(); DECOR[k](q); this.decorGeo[k] = q.build(); } ge = this.decorGeo[k]; }
-      const ba = new Batch(ge, this.mat, lots[k].length, grp); ba.begin(); for (const [x, y, z, ry, sc, rx] of lots[k]) ba.push(mat(x, y + (rx ? 0.5 : 0), z, ry, sc, rx)); ba.end();
+      const ba = new Batch(k[0] === '*' ? sweetGeo(k.slice(1), gfx.low) : this.model(k), this.mat, lots[k].length, grp); if (k[0] === '@') grp.bichos.push([ba, lots[k]]);
+      ba.begin(); for (const [x, y, z, ry, sc, rx] of lots[k]) ba.push(mat(x, y + (rx ? 0.5 : 0), z, ry, sc, rx)); ba.end();
     }
     this.scene.add(grp); this.chunks.set(s, grp);
   }
   drop(s) { const g = this.chunks.get(s); g.removeFromParent(); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); }); this.chunks.delete(s); }
 
-  layout(W, H) { this.w = W; this.h = H; this.cam.aspect = W / H; const a = W / H; this.d = a < 0.7 ? 15.5 : a < 1 ? 13 : 10.5; this.cam.fov = a < 0.7 ? 42 : 38; this.cam.updateProjectionMatrix(); this.mat.uBend.value = 0.0062; }
+  layout(W, H) { this.w = W; this.h = H; this.cam.aspect = W / H; const a = W / H; this.d = a < 0.7 ? 17.5 : a < 1 ? 14 : 11; this.cam.fov = a < 0.7 ? 42 : 38; this.cam.updateProjectionMatrix(); }
 
   bounds(max) { this.f = Math.max(-1.5, Math.min(max, this.f)); }
   update(dt, prog) {
-    this.time += dt; const f = this.f, s = stateOf(Math.max(1, Math.min(999, f))), want = new Set([s, stateOf(Math.max(1, f - 5)), Math.min(26, stateOf(Math.min(999, f + 24)))]);
+    this.time += dt; if (this.title) { this.vanN += dt * 0.75; if (this.vanN > 996) this.vanN = 2; this.f = this.vanN; }
+    const f = this.f, s = stateOf(Math.max(1, Math.min(999, f))), want = new Set([s, stateOf(Math.max(1, f - 5)), Math.min(26, stateOf(Math.min(999, f + 24)))]);
     for (const k of want) if (!this.chunks.has(k)) { this.chunk(k); break; } for (const k of [...this.chunks.keys()]) if (!want.has(k) && Math.abs(k - s) > 1) this.drop(k);
-    const A = BIOMES[STATES[s].bioma], u = this.sky.material.uniforms, q = Math.min(1, dt * 3) || 1; if (!this.started) { u.a.value.set(A.sky[0]); u.b.value.set(A.sky[1]); this.started = true; } u.a.value.lerp(new THREE.Color(A.sky[0]), q); u.b.value.lerp(new THREE.Color(A.sky[1]), q); this.scene.fog.color.copy(u.b.value);
-    const x = roadX(f) * 0.45, z = zOf(f); this.cam.position.set(x, this.d * 0.72, z + this.d * 0.62); this.cam.lookAt(x, 0, z - this.d * 0.28); this.cam.updateMatrixWorld();
-    for (const k in this.nodes) this.nodes[k].begin();
-    for (let n = Math.max(1, Math.floor(f - 7)); n <= Math.min(999, f + 26); n++) { const k = n < prog ? 'done' : n === prog ? 'cur' : 'lock', p = n === prog ? 1 + Math.sin(this.time * 4) * 0.06 : 1; this.nodes[k].push(mat(roadX(n), 0.05, zOf(n), 0, p)); }
-    for (const k in this.nodes) this.nodes[k].end();
-    this.clouds.begin(); for (let k = 0; k < 10; k++) { const cz = zOf(f) + 2 - k * 5, cx = ((k * 7.3 + this.time * 0.35) % 34) - 17; if (Math.abs(cx) > 4.5) this.clouds.push(mat(cx, 3.6 + (k % 3), cz, 0, 0.7 + (k % 3) * 0.2)); } this.clouds.end();
-    const v = this.vanN, dx = roadX(v + 0.05) - roadX(v - 0.05), back = 0.0; this.van.position.set(roadX(v) + back, 0.28 + Math.abs(Math.sin(this.time * 7)) * 0.025, zOf(v)); this.van.rotation.y = Math.atan2(SP * 0.1, dx); this.van.scale.setScalar(1.05);
+    const A = scenery(s), u = this.sky.material.uniforms, q = this.started ? Math.min(1, dt * 3) : 1; this.started = true; u.a.value.lerp(new THREE.Color(A.sky[0]), q); u.b.value.lerp(new THREE.Color(A.sky[1]), q); this.scene.fog.color.copy(u.b.value);
+    const v = this.vanN, dx = roadX(v + 0.05) - roadX(v - 0.05), run = this.title || this.driving, vx = roadX(v), vz = zOf(v);
+    this.van.position.set(vx, 0.06 + Math.abs(Math.sin(this.time * (run ? 11 : 5))) * (run ? 0.03 : 0.012), vz); this.van.rotation.set(0, Math.atan2(SP * 0.1, dx), run ? Math.sin(this.time * 7) * 0.012 : 0); this.van.scale.setScalar(0.98); this.shade.position.set(vx - 0.04, 0.08, vz); this.shade.rotation.y = this.van.rotation.y;
+    const cam = this.cam, P = this.h > this.w; u.hor.value = this.title ? 0.42 : 0.66; u.sun.value.set(P ? 0.7 : 0.85, P ? 0.56 : 0.66, this.w / this.h, this.title ? 1 : 0); this.mat.uBend.value = this.title ? 0.0016 : 0.0062; this.scene.fog.near = this.title ? 22 : 30; this.scene.fog.far = this.title ? 60 : 62;
+    if (this.title) { const back = P ? 6.6 : 5.2, cx = roadX(v - back / SP) + Math.sin(this.time * 0.25) * 0.15 - (P ? 0.45 : 0.2); cam.position.set(cx, P ? 2.3 : 1.9, vz + back); if (P) cam.lookAt(vx * 0.8 + cx * 0.2, 1.25, vz); else cam.lookAt(vx - 1.35 * Math.min(1, this.w / this.h / 1.8), 1.05, vz); }
+    else { const x = roadX(f) * 0.55, z = zOf(f); cam.position.set(x, this.d * 0.72, z + this.d * 0.62); cam.lookAt(x, 0, z - this.d * 0.28); } cam.updateMatrixWorld();
+    for (const k in this.shops) this.shops[k].begin();
+    const open = this.title ? 999 : prog; for (let n = Math.max(1, this.title ? Math.ceil(f - 1.3) : Math.floor(f - 5)); n <= Math.min(999, f + 24); n++) { const cur = n === prog && !this.title, k = shopKind(n); this.shops[k].push(mat(shopX(n), 0.03 + (cur ? Math.abs(Math.sin(this.time * 3)) * 0.1 : 0), zOf(n), -sideOf(n) * 0.38, (k === 'capital' ? 0.92 : 0.86) * (cur ? 1.06 : 1)), 0, n > open ? 0.45 : 0); }
+    for (const k in this.shops) this.shops[k].end();
+    for (const g of this.chunks.values()) for (const [ba, list] of g.bichos) { ba.begin(); list.forEach(([x, y, z, ry, sc], i) => { const t = this.time + i * 1.7 + z; ba.push(mat(x + Math.sin(t * 0.5) * 0.1, y + Math.max(0, Math.sin(t * 2.6)) * 0.05, z, ry + Math.sin(t * 0.9) * 0.22, sc)); }); ba.end(); }
+    this.clouds.begin(); for (let k = 0; k < 10; k++) { const cz = zOf(f) + 2 - k * 5, cx = ((k * 7.3 + this.time * 0.35) % 34) - 17; if (this.title ? k > 3 : Math.abs(cx) > 4.5) this.clouds.push(mat(cx * (this.title ? 1.6 : 1), (this.title ? 9 : 3.6) + (k % 3) * (this.title ? 2 : 1), cz, 0, 0.7 + (k % 3) * 0.2)); } this.clouds.end();
   }
   project(x, y, z) { const v = new V3(x, y, z).applyMatrix4(this.cam.matrixWorldInverse); const d = -v.z; v.y -= this.mat.uBend.value * v.z * v.z; v.applyMatrix4(this.cam.projectionMatrix); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h, d]; }
-  nodeScreen(n) { return this.project(roadX(n), 0.3, zOf(n)); }
-  gateScreen(s) { const n = s * PER_STATE + 0.7; return this.project(roadX(n), 2.55, zOf(n)); }
+  nodeScreen(n, y = isCapital(n) ? 2.35 : cityOf(n) ? 1.95 : 1.5) { return this.project(shopX(n), y, zOf(n)); }
+  gateScreen(s) { const n = s * PER_STATE + 0.5; return this.project(roadX(n), 2.95, zOf(n)); }
   async drive(to, onEnd) { this.driving = { from: this.vanN, to, t: 0, onEnd }; }
   step(dt) { const d = this.driving; if (!d) return; d.t += dt / 1.1; const t = Math.min(1, d.t), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; this.vanN = d.from + (d.to - d.from) * e; this.f = this.vanN - 1.8; if (t >= 1) { this.driving = null; d.onEnd?.(); } }
 }

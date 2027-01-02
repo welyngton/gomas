@@ -1,6 +1,7 @@
 // Os docinhos em 3D, todos modelados por código. Eixo "para cima" do doce = +z (virado para quem joga).
 import { THREE, Builder, geo } from './gfx.js';
 import { rng } from './engine.js';
+import { regional, REGIONAL_INFO, REGIONAL_ROT } from './regionais.js';
 
 const TILT = [-0.5, 0, 0]; // inclina para aparecer a lateral da forminha
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -70,18 +71,24 @@ const SW = {
     const r = rng(8);
     for (let k = 0; k < (lo ? 14 : 30); k++) { const a = r() * 6.28, s = Math.sqrt(r()) * 0.31; b.add(new THREE.IcosahedronGeometry(0.02 + r() * 0.025), ['#c98f48', '#f7e0b2', '#a86f32'][(r() * 3) | 0], { r: 0.8, at: [Math.cos(a) * s, Math.sin(a) * s, 0.22] }); }
   },
-  banana(b) { // papel torcido nas pontas
-    const body = geo.cap(0.225, 0.2, 20); body.rotateZ(Math.PI / 2);
-    b.add(body, (x) => (Math.abs(x) > 0.2 ? '#f5b400' : '#ffdc2b'), { r: 0.2, scale: [1, 1.02, 0.92] });
-    for (const s of [-1, 1]) {
-      const n = 11, pos = [], ix = [];
-      for (let k = 0; k <= n * 2; k++) { const a = (k / (n * 2)) * 6.2832, f = k % 2 ? 1 : 0.68; pos.push(s * 0.29, Math.cos(a) * 0.055, Math.sin(a) * 0.055, s * (0.47 + (k % 2) * 0.03), Math.cos(a) * 0.23 * f, Math.sin(a) * 0.15 * f); if (k < n * 2) { const q = k * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+  banana(b) { // papel amarelo torcido, com a bananinha no rótulo
+    const body = geo.lathe([[0, -0.3], [0.1, -0.295], [0.19, -0.25], [0.245, -0.13], [0.255, 0], [0.245, 0.13], [0.19, 0.25], [0.1, 0.295], [0, 0.3]], 30), P = body.attributes.position; body.rotateZ(Math.PI / 2);
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), a = Math.atan2(P.getZ(i), P.getY(i)), k = Math.max(0, Math.abs(x) - 0.13) * 0.45, f = 1 + k * Math.cos(a * 9); P.setY(i, P.getY(i) * f); P.setZ(i, P.getZ(i) * f); } body.computeVertexNormals();
+    b.add(body, '#ffc800', { r: 0.14 });
+    for (const s of [-1, 1]) { // pontas em leque
+      const n = 9, pos = [], ix = [], R = [[0.285, 0.06, 0], [0.34, 0.075, 0.1], [0.43, 0.17, 0.22], [0.5, 0.25, 0.3]];
+      for (let k = 0; k <= n * 2; k++) R.forEach(([x, q, w], j) => { const a = (k / (n * 2)) * 6.2832 + s * j * 0.12, f = 1 - (k % 2) * w; pos.push(s * (x + (k % 2) * 0.02 * j), Math.cos(a) * q * f, Math.sin(a) * q * f * 0.75); });
+      const m = R.length; for (let k = 0; k < n * 2; k++) for (let j = 0; j < m - 1; j++) { const q = k * m + j; ix.push(q, q + 1, q + m, q + 1, q + m + 1, q + m); }
       let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g = g.toNonIndexed(); g.computeVertexNormals();
-      b.add(g, (x) => (Math.abs(x) > 0.42 ? '#ffe25a' : '#ef9f00'), { r: 0.28 });
-      const band = geo.torus(0.212, 0.018, 6, 24); band.rotateY(Math.PI / 2); b.add(band, '#1f9d4d', { r: 0.25, at: [s * 0.13, 0, 0], scale: [1, 1.02, 0.92] });
+      b.add(g, (x) => (Math.abs(x) > 0.4 ? '#ffe04a' : '#e89b00'), { r: 0.2 });
     }
-    // bananinha estampada
-    b.add(geo.torus(0.1, 0.032, 7, 12, 2.1), '#8a4b10', { r: 0.3, at: [0, 0.055, 0.185], rot: [0, 0, 4.19], scale: [1, 1, 0.5] });
+    for (const s of [-1, 1]) { const t = geo.torus(0.232, 0.014, 6, 30); t.rotateY(Math.PI / 2); b.add(t, '#1f9d4d', { r: 0.2, at: [s * 0.175, 0, 0] }); }
+    // rótulo que acompanha a curva do papel
+    const at = (u, w, k) => { const R = (0.255 - Math.abs(u) ** 2.4 * 0.9) * k, a = w / 0.255; return [u, Math.sin(a) * R, Math.cos(a) * R]; };
+    const oval = (rx, ry, k, c) => { const pos = [...at(0, 0, k)], ix = [], A = 28, B = 5; for (let j = 1; j <= B; j++) for (let q = 0; q < A; q++) { const a = (q / A) * 6.2832; pos.push(...at(Math.cos(a) * rx * j / B, Math.sin(a) * ry * j / B, k)); const c0 = 1 + (j - 1) * A, n = (q + 1) % A; if (j === 1) ix.push(0, 1 + q, 1 + n); else ix.push(c0 - A + q, c0 + q, c0 + n, c0 - A + q, c0 + n, c0 - A + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); b.add(g, c, { r: 0.2 }); };
+    oval(0.155, 0.235, 1.015, '#1f9d4d'); oval(0.135, 0.21, 1.03, '#fffdf2');
+    // banana de verdade, com pontinhas escuras
+    for (let k = 0; k <= 12; k++) { const t = k / 12, a = 3.55 + t * 2.3, p = at(Math.cos(a) * 0.115, Math.sin(a) * 0.15 + 0.1, 1.05), q = 0.055 * Math.sin(Math.PI * (0.15 + t * 0.7)); b.add(geo.ball(q, 9), k < 1 || k > 11 ? '#5a3a12' : '#ffab00', { r: 0.25, at: p, scale: [1.1, 1.1, 0.5] }); }
   },
   quindim(b, lo) {
     b.add(geo.lathe([[0.07, 0.0], [0.09, 0.12], [0.16, 0.2], [0.24, 0.2], [0.33, 0.1], [0.385, -0.06], [0.39, -0.12]], 30), '#ffc400', { r: 0.08, glass: 0.45, rot: [Math.PI / 2, 0, 0] });
@@ -89,12 +96,13 @@ const SW = {
     b.add(new THREE.CircleGeometry(0.1, 16), '#d98e00', { r: 0.2, at: [0, 0, 0.0] });
     const r = rng(4); for (let k = 0; k < (lo ? 14 : 26); k++) { const a = r() * 6.28; b.add(geo.box(0.08, 0.018, 0.014), '#fff0c9', { at: [Math.cos(a) * 0.4, Math.sin(a) * 0.4, -0.15 + r() * 0.05], rot: [r() * 3, r() * 3, a] }); }
   },
-  baiana(b) { // bala de coco com casquinha de caramelo vidrada e o pezinho que escorre
-    b.add(geo.ball(0.335, 26), '#e25a00', { r: 0.05, glass: 1, at: [0, 0, 0.06] });
-    const g = geo.lathe([[0, -0.2], [0.4, -0.2], [0.43, -0.17], [0.39, -0.13], [0.26, -0.1]], 30), P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5); P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); } g.computeVertexNormals();
-    b.add(g, '#b84300', { r: 0.06, glass: 0.55, rot: [Math.PI / 2, 0, 0] });
-    b.add(geo.ball(0.05, 10), '#ffffff', { r: 0.05, at: [-0.13, 0.16, 0.315], scale: [1.5, 0.8, 0.4], rot: [0, 0, 0.7] });
+  baiana(b, lo) { // o beijinho de coco dentro do caramelo; a frente transparente vem em SHELL
+    b.add(new THREE.SphereGeometry(0.36, 30, 14, 0, 6.2832, 1.12, 2.03), (x, y, z) => (z > -0.02 ? '#ffb02e' : '#ff9410'), { r: 0.3, rot: [Math.PI / 2, 0, 0], at: [0, 0, 0.06] });
+    const g = geo.lathe([[0.2, -0.235], [0.4, -0.235], [0.445, -0.205], [0.41, -0.16], [0.3, -0.13], [0.27, -0.16]], 34), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.045 * Math.sin(a * 5); P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); } g.computeVertexNormals();
+    b.add(g, '#f58a0a', { r: 0.03, glass: 0.5, rot: [Math.PI / 2, 0, 0] });
+    b.add(geo.ball(0.25, 20), '#fff1cf', { r: 0.6, at: [0, 0, 0.05] });
+    scatter(b, lo ? 22 : 36, 0.262, V(0, 0, 0.05), (p, q, r) => b.add(geo.box(0.11, 0.02, 0.014), r() < 0.4 ? '#f6dca0' : '#ffffff', { at: p.toArray(), rot: q }), 9);
   },
   abobora(b) { // coração de doce de abóbora
     const s = new THREE.Shape(); s.moveTo(0, -0.34); s.bezierCurveTo(-0.5, 0.0, -0.38, 0.38, -0.17, 0.34); s.bezierCurveTo(-0.06, 0.33, 0, 0.24, 0, 0.18); s.bezierCurveTo(0, 0.24, 0.06, 0.33, 0.17, 0.34); s.bezierCurveTo(0.38, 0.38, 0.5, 0.0, 0, -0.34);
@@ -131,8 +139,16 @@ const SW = {
   },
 };
 
-const ROT = { banana: [-0.25, 0.1, 0.42], uva: [-0.15, 0.1, 0], maca: [-0.05, 0, 0.16], abobora: [-0.3, 0.16, 0], brigadeirao: [-0.42, 0, 0], coco: [-0.3, 0, 0] };
+// casquinha de caramelo vidrada e transparente, com o pezinho que escorreu
+const SHELL = {
+  baiana(b) {
+    b.add(geo.ball(0.365, 30), '#ff8400', { r: 0.02, at: [0, 0, 0.06] });
+  },
+};
+const ROT = { ...REGIONAL_ROT, banana: [-0.25, 0.1, 0.42], uva: [-0.15, 0.1, 0], maca: [-0.05, 0, 0.16], abobora: [-0.3, 0.16, 0], brigadeirao: [-0.42, 0, 0], coco: [-0.3, 0, 0] };
+Object.assign(SW, regional(cup));
 export const SWEETS = {
+  ...REGIONAL_INFO,
   brigadeiro: ['Brigadeiro', '#4a2413'], beijinho: ['Beijinho', '#ffffff'], casadinho: ['Casadinho', '#ffb3d1'], bicho: ['Bicho-de-pé', '#ff5c9e'], cajuzinho: ['Cajuzinho', '#b9763a'],
   pacoca: ['Paçoca', '#e0b36c'], banana: ['Bala de banana', '#ffdc2b'], quindim: ['Quindim', '#ffc400'], baiana: ['Bala baiana', '#f58a1f'], abobora: ['Doce de abóbora', '#ff7a1a'],
   goma: ['Goma', '#35c02c'], uva: ['Goma de uva', '#8a35d6'], maca: ['Maçã do amor', '#e3081f'], brigadeirao: ['Brigadeirão', '#4a1f0e'], coco: ['Coco', '#8a5730'],
@@ -142,6 +158,8 @@ export function sweetGeo(k, lo) {
   if (!cache[k]) { const b = new Builder(); SW[k](b, lo); cache[k] = b.build(ROT[k] || TILT, k === 'banana' ? 0.94 : 1.04); }
   return cache[k];
 }
+
+export function shellGeo(k) { if (!SHELL[k]) return null; const key = 'shell' + k; if (!cache[key]) { const b = new Builder(); SHELL[k](b); cache[key] = b.build(ROT[k] || TILT, 1.04); } return cache[key]; }
 
 // enfeites e obstáculos
 const DEC = {
@@ -155,15 +173,6 @@ const DEC = {
     for (const a of [0, Math.PI / 2]) { const g = geo.torus(0.43, 0.034, 6, 30); g.scale(1, 1, 1.9); g.rotateY(Math.PI / 2); g.rotateZ(a); b.add(g, '#ffe14a', { r: 0.1 }); }
     for (const s of [-1, 1]) { const g = geo.torus(0.1, 0.04, 7, 16); g.scale(1.25, 0.8, 1); b.add(g, '#ffe14a', { r: 0.1, at: [s * 0.13, 0.03, 0.44], rot: [0, 0, s * 0.35] }); }
     b.add(geo.ball(0.062, 10), '#ffb800', { r: 0.1, at: [0, 0, 0.47] });
-  },
-  bird(b) { // beija-flor pousado
-    b.add(geo.ball(0.14, 14), (x, y) => (y < -0.02 ? '#e9fff2' : '#00b39a'), { r: 0.15, scale: [0.85, 1.25, 0.85], rot: [0, 0, -0.5] });
-    b.add(geo.ball(0.095, 12), '#00c7a0', { r: 0.15, at: [0.12, 0.17, 0.02] });
-    b.add(geo.ball(0.05, 8), '#ff2e7e', { r: 0.1, at: [0.12, 0.085, 0.07] });
-    b.add(geo.cone(0.018, 0.22, 6), '#222', { r: 0.3, at: [0.29, 0.2, 0.04], rot: [0, 0, -1.45] });
-    b.add(geo.ball(0.022, 7), '#101010', { r: 0.05, at: [0.155, 0.195, 0.095] });
-    b.add(geo.cone(0.075, 0.24, 6), '#006f8f', { r: 0.2, at: [-0.14, -0.22, 0], rot: [0, 0, 2.55], scale: [1, 1, 0.35] });
-    for (const s of [-1, 1]) b.add(geo.ball(0.17, 10), '#8ff5ff', { r: 0.1, scale: [0.42, 1.25, 0.1], at: [-0.1, 0.13, s * 0.13], rot: [s * 0.7, 0, 0.75] });
   },
   crate1(b) { crate(b, '#e0a25a', '#c5843c'); },
   crate2(b) { crate(b, '#c98445', '#a5642c'); for (const y of [-0.2, 0.2]) b.add(geo.box(0.96, 0.1, 0.04), '#dfe7ea', { r: 0.2, at: [0, y, 0.285] }); },

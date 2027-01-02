@@ -11,7 +11,7 @@ export function rng(seed) {
 }
 
 // Tipos de peça especial
-export const S = { NONE: 0, ROW: 1, COL: 2, BOMB: 3, COLOR: 4, BIRD: 5 };
+export const S = { NONE: 0, ROW: 1, COL: 2, BOMB: 3, COLOR: 4 };
 export const DIRS = { D: [0, 1], U: [0, -1], L: [-1, 0], R: [1, 0] };
 
 // Uma "faixa" é uma lista de casas da saída (índice 0) até a entrada.
@@ -100,8 +100,7 @@ export class Game {
           const is = (j) => this.p[j] && this.p[j].t === t;
           const h = c > 1 && is(i - 1) && is(i - 2);
           const v = r > 1 && is(i - W) && is(i - 2 * W);
-          const q = r > 0 && c > 0 && is(i - 1) && is(i - W) && is(i - W - 1);
-          if (!h && !v && !q) break;
+          if (!h && !v) break;
         } while (k < 30);
         this.p[i] = this.piece(t);
       }
@@ -140,10 +139,6 @@ export class Game {
         r = e;
       }
     }
-    for (let r = 0; r < H - 1; r++) for (let c = 0; c < W - 1; c++) {
-      const i = r * W + c, t = this.typeAt(i);
-      if (t >= 0 && this.typeAt(i + 1) === t && this.typeAt(i + W) === t && this.typeAt(i + W + 1) === t) runs.push({ t, cs: [i, i + 1, i + W, i + W + 1], o: 'q' });
-    }
     if (!runs.length) return [];
     // junta sequências que se cruzam
     const owner = new Int16Array(N).fill(-1), par = runs.map((_, k) => k);
@@ -154,13 +149,12 @@ export class Game {
     const out = [];
     for (const g of map.values()) {
       const cells = [...new Set(g.flatMap((u) => u.cs))];
-      const hs = g.filter((u) => u.o === 'h'), vs = g.filter((u) => u.o === 'v'), sq = g.some((u) => u.o === 'q');
+      const hs = g.filter((u) => u.o === 'h'), vs = g.filter((u) => u.o === 'v');
       const longest = Math.max(0, ...hs.concat(vs).map((u) => u.cs.length));
       let s = S.NONE;
       if (longest >= 5) s = S.COLOR;
       else if (hs.length && vs.length) s = S.BOMB;
       else if (longest === 4) s = hs.some((u) => u.cs.length === 4) ? S.COL : S.ROW;
-      else if (sq) s = S.BIRD;
       let at = -1;
       if (s) {
         at = swapCells.find((i) => cells.includes(i) && !this.lock[i]);
@@ -183,11 +177,6 @@ export class Game {
     let v = 0, y = r - 1; while (y >= 0 && this.typeAt(y * W + c) === t) { v++; y--; }
     y = r + 1; while (y < this.H && this.typeAt(y * W + c) === t) { v++; y++; }
     if (l >= 2 || v >= 2) return 1 + Math.max(l, v) + (l >= 2 && v >= 2 ? 2 : 0);
-    for (const dr of [-1, 1]) for (const dc of [-1, 1]) {
-      const rr = r + dr, cc = c + dc;
-      if (rr < 0 || cc < 0 || rr >= this.H || cc >= W) continue;
-      if (this.typeAt(rr * W + cc) === t && this.typeAt(r * W + cc) === t && this.typeAt(rr * W + c) === t) return 4;
-    }
     return 0;
   }
 
@@ -225,19 +214,6 @@ export class Game {
   won() { return this.goals.every((g) => g.left <= 0); }
 
   // ---------- explosões ----------
-  birdTarget(avoid) {
-    const c = [[], [], []];
-    const gs = this.goals.find((g) => g.k === 'sweet' && g.left > 0);
-    for (let i = 0; i < this.N; i++) {
-      if (!this.mask[i] || avoid.has(i)) continue;
-      if ((this.crate[i] && this.goal('crate')) || (this.ant[i] && this.goal('ant')) || (this.jelly[i] && this.goal('jelly'))) c[0].push(i);
-      else if (this.crate[i] || this.ant[i] || this.lock[i] || (gs && this.p[i] && this.p[i].t === gs.t)) c[1].push(i);
-      else if (this.p[i] && !this.p[i].coco) c[2].push(i);
-    }
-    const l = c.find((x) => x.length);
-    return l ? l[(this.rand() * l.length) | 0] : -1;
-  }
-
   commonType(gone = new Map()) {
     const n = new Array(this.K).fill(0);
     for (let i = 0; i < this.N; i++) { const t = this.typeAt(i); if (t >= 0 && !gone.has(i)) n[t]++; }
@@ -295,14 +271,6 @@ export class Game {
         } else kill(j, dd);
       });
     };
-    const bird = (i, d, carry) => {
-      const to = this.birdTarget(new Set([...gone.keys(), ...hitDone, i]));
-      if (to < 0) return;
-      const dd = d + 5;
-      ev.blasts.push({ kind: 'bird', i, to, d, carry });
-      if (carry === S.ROW) fire('row', to, dd); else if (carry === S.COL) fire('col', to, dd);
-      else if (carry === S.BOMB) fire('bomb', to, dd); else kill(to, dd);
-    };
 
     for (const g of groups) {
       for (const i of g.cells) matched.add(i);
@@ -328,8 +296,6 @@ export class Game {
         const r = (b / this.W) | 0, c = b % this.W;
         for (let j = 0; j < this.N; j++) if (this.mask[j]) kill(j, 1 + Math.hypot(((j / this.W) | 0) - r, (j % this.W) - c) * 0.7);
       } else if (has(S.COLOR)) { const o = one(S.COLOR); colorClear(o.t, b, 0, o.s); }
-      else if (A.s === S.BIRD && B.s === S.BIRD) { bird(b, 0); bird(b, 0.5); bird(b, 1); }
-      else if (has(S.BIRD)) { bird(b, 0, one(S.BIRD).s); }
       else if (A.s === S.BOMB && B.s === S.BOMB) fire('bigbomb', b, 0);
       else if (has(S.BOMB) && isLine(one(S.BOMB).s)) {
         const W = this.W, r = (b / W) | 0, c = b % W;
@@ -341,7 +307,6 @@ export class Game {
       const { i, p, d } = queue[q];
       if (p.s === S.ROW) fire('row', i, d); else if (p.s === S.COL) fire('col', i, d);
       else if (p.s === S.BOMB) fire('bomb', i, d);
-      else if (p.s === S.BIRD) bird(i, d);
       else if (p.s === S.COLOR) colorClear(this.commonType(gone), i, d);
     }
 

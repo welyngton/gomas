@@ -4,7 +4,7 @@ import { Game, S, rng } from './engine.js';
 export function botMove(g, r) {
   const moves = g.findMoves();
   let best = null, bs = -1;
-  const val = (s) => [0, 5, 5, 7, 14, 4][s];
+  const val = (s) => [0, 5, 5, 7, 14][s];
   for (const [a, b] of moves) {
     let v = r() * 3;
     if (g.isCombo(a, b)) v += 8 + val(g.p[a].s) + val(g.p[b].s);
