@@ -26,4 +26,4 @@ npm run tune   # recalibra depois de mudar regras ou o gerador
 
 Para testar uma fase específica sem mexer no progresso: `?fase=150`.
 
-A trilha é um baião original sintetizado por `tools/trilha.mjs`. Bibliotecas: [three.js](https://threejs.org) (MIT), fontes Chango e Baloo 2 (OFL).
+A trilha é original: três músicas (um ijexá no mapa, um piseiro nas fases e um funk nas difíceis), compostas e gravadas por `tools/trilha.py` em trechos que o jogo emenda na hora. Bibliotecas: [three.js](https://threejs.org) (MIT), fontes Chango e Baloo 2 (OFL).

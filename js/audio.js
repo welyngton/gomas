@@ -1,8 +1,9 @@
-// Efeitos sintetizados na hora e a trilha, um baião original gravado em music/.
+// Efeitos sintetizados na hora e a trilha original, gravada em trechos por tools/trilha.py.
 const f = (m) => 440 * 2 ** ((m - 69) / 12);
 
-// Repetição exata: cada MP3 tem 1 s do fim antes do começo e 1 s do começo depois do fim.
-const LOOP = { mapa: 67.2, jogo: 56, dificil: 50.909090909 };
+// Cada música são 12 trechos de 8 compassos, emendados no tempo certo nesta ordem. A primeira volta tem 15 trechos;
+// depois ela recomeça do segundo, sem a introdução. Cada arquivo traz 0,1 s antes e a cauda do som depois.
+const BPM = { mapa: 104, jogo: 126, dificil: 132 }, ORDER = [0, 1, 2, 3, 4, 5, 8, 9, 3, 7, 1, 6, 10, 4, 11];
 
 export function noiseBuf(c, s) { const b = c.createBuffer(1, c.sampleRate * s, c.sampleRate), d = b.getChannelData(0); let x = 12345; for (let i = 0; i < d.length; i++) { x = (x * 16807) % 2147483647; d[i] = x / 1073741823.5 - 1; } return b; }
 
@@ -27,7 +28,7 @@ export function kit(c, out, N) {
 
 const PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 export class Audio {
-  constructor(cfg) { this.cfg = cfg; this.buf = {}; this.want = null; this.last = {}; }
+  constructor(cfg) { this.cfg = cfg; this.buf = {}; this.pos = {}; this.want = null; this.last = {}; }
   unlock() {
     if (this.c) { if (this.c.state !== 'running') this.c.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -36,13 +37,22 @@ export class Audio {
     this.k = kit(c, this.sfx, noiseBuf(c, 1.2)); if (c.state !== 'running') c.resume(); if (this.want) { const w = this.want; this.want = null; this.music(w); }
   }
   apply() { if (!this.c) return; const t = this.c.currentTime; this.mus.gain.setTargetAtTime(this.cfg.music ? 0.5 : 0, t, 0.1); this.sfx.gain.setTargetAtTime(this.cfg.sfx ? 0.9 : 0, t, 0.02); if (this.cfg.music && this.want && !this.cur) { const w = this.want; this.want = null; this.music(w); } }
-  async music(name) {
-    if (this.want === name) return; this.want = name; if (!this.c || !this.cfg.music) return;
-    const c = this.c; this.stop(0.5); if (!this.buf[name]) this.buf[name] = fetch(`music/${name}.mp3`).then((r) => r.arrayBuffer()).then((a) => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).catch(() => { delete this.buf[name]; return null; });
-    const b = await this.buf[name]; if (!b) return; if (this.want !== name || this.cur) return;
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + LOOP[name]; g.gain.value = 0; g.gain.setTargetAtTime(1, c.currentTime, 0.25); s.connect(g); g.connect(this.mus); s.start(0, 1.05); this.cur = { s, g };
+  load(name, k) { // só o trecho atual e o próximo ficam na memória
+    const key = name + '-' + ORDER[k], c = this.c; if (!this.buf[key]) this.buf[key] = fetch(`music/${key}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((a) => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).catch(() => { delete this.buf[key]; return null; });
+    return this.buf[key];
   }
-  stop(t = 0.3) { if (!this.cur) return; const { s, g } = this.cur; this.cur = null; g.gain.setTargetAtTime(0, this.c.currentTime, t / 3); s.stop(this.c.currentTime + t + 0.2); }
+  music(name) {
+    if (this.want === name) return; this.want = name; if (!this.c || !this.cfg.music) return;
+    this.stop(0.5); const g = this.c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, this.c.currentTime, 0.2); g.connect(this.mus);
+    const cur = (this.cur = { g, name, k: this.pos[name] ?? 0, at: 0, src: [] }); this.feed(cur); cur.timer = setInterval(() => this.feed(cur), 700);
+  }
+  async feed(cur) { // agenda o próximo trecho pouco antes de o atual acabar
+    if (cur.busy || this.cur !== cur || (cur.at && cur.at - this.c.currentTime > 3)) return; cur.busy = true; const k = cur.k, b = await this.load(cur.name, k); cur.busy = false; if (!b || this.cur !== cur) return;
+    const c = this.c, at = Math.max(cur.at, c.currentTime + 0.15), s = c.createBufferSource(); s.buffer = b; s.connect(cur.g); s.start(at); s.onended = () => { cur.src = cur.src.filter((x) => x !== s); }; cur.src.push(s);
+    cur.at = at + 1920 / BPM[cur.name]; cur.k = this.pos[cur.name] = k + 1 < ORDER.length ? k + 1 : 1;
+    const keep = [k, cur.k].map((q) => cur.name + '-' + ORDER[q]); for (const x in this.buf) if (!keep.includes(x)) delete this.buf[x]; this.load(cur.name, cur.k);
+  }
+  stop(t = 0.3) { const x = this.cur; if (!x) return; this.cur = null; clearInterval(x.timer); x.g.gain.cancelScheduledValues(0); x.g.gain.setTargetAtTime(0, this.c.currentTime, t / 3); for (const s of x.src) s.stop(this.c.currentTime + t + 0.3); }
   duck(s = 1.6) { if (!this.c || !this.cfg.music) return; const t = this.c.currentTime; this.mus.gain.cancelScheduledValues(t); this.mus.gain.setTargetAtTime(0.12, t, 0.05); this.mus.gain.setTargetAtTime(0.5, t + s, 0.4); }
   sleep(on) { if (this.c) on ? this.c.suspend() : this.c.resume(); }
 
