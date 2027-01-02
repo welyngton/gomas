@@ -61,7 +61,6 @@ export class Audio {
       case 'line': { const b = k.noise(t, 0.34, 'bandpass', 700, 1.4, 0.5); b.frequency.exponentialRampToValueAtTime(5200, t + 0.3); sweep('sawtooth', 240, 1500, 0.24, 0.07); break; }
       case 'bomb': sweep('sine', 170, 38, 0.45, 0.75); { const b = k.noise(t, 0.4, 'lowpass', 2400, 0.7, 0.55); b.frequency.exponentialRampToValueAtTime(180, t + 0.36); } break;
       case 'color': for (let i = 0; i < 12; i++) k.mar(t + i * 0.042, 72 + [0, 4, 7, 11, 12, 16, 19, 23, 24, 28, 31, 36][i], 0.7); sweep('triangle', 200, 1600, 0.5, 0.1); break;
-      case 'bird': for (let i = 0; i < 4; i++) sweep('sine', 1900 + i * 180, 2800 + i * 160, 0.05, 0.1, i * 0.065); break;
       case 'crate': k.noise(t, 0.09, 'bandpass', 620, 2, 0.6); sweep('square', 210, 90, 0.07, 0.1); if (!o.left) k.noise(t + 0.04, 0.12, 'bandpass', 1500, 1, 0.25); break;
       case 'ant': k.noise(t, 0.08, 'bandpass', 1100, 3, 0.4); sweep('sawtooth', 900, 260, 0.09, 0.06); break;
       case 'ants': for (let i = 0; i < 5; i++) k.noise(t + i * 0.045, 0.02, 'highpass', 3200, 1, 0.16); break;

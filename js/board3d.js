@@ -1,8 +1,8 @@
 // O tabuleiro em 3D: desenha o estado do jogo e anima os eventos que o motor devolve.
 import { THREE, Builder, geo, Batch, candyMaterial, gfx, rrect } from './gfx.js';
-import { sweetGeo, decoGeo, SWEETS } from './sweets.js';
+import { sweetGeo, shellGeo, decoGeo, SWEETS } from './sweets.js';
 import { DIRS, S } from './engine.js';
-import { BIOMES } from './states.js';
+import { STATES, scenery } from './states.js';
 
 const U = 0.05; // segundos por unidade de atraso do motor
 const ease = { out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t, io: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2 };
@@ -15,9 +15,9 @@ export class Board3D {
     this.cam = new THREE.PerspectiveCamera(26, 1, 0.5, 120);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#a58a7c', 1.15));
     const d = new THREE.DirectionalLight('#fff3df', 2.1); d.position.set(-4, 7, 9); this.scene.add(d);
-    this.mat = candyMaterial(); this.batches = {}; this.fx = (() => {})();
+    this.mat = candyMaterial(); this.shellMat = candyMaterial({ shell: true }); this.batches = {}; this.fx = (() => {})();
     this.glass = new THREE.MeshStandardMaterial({ color: '#dff6ff', transparent: true, opacity: 0.34, roughness: 0.04, envMap: gfx.env, envMapIntensity: 2.2, depthWrite: false });
-    this.tweens = []; this.pieces = new Map(); this.crumbs = []; this.glows = []; this.birds = []; this.speed = 1; this.shake = 0; this.time = 0;
+    this.tweens = []; this.pieces = new Map(); this.crumbs = []; this.glows = []; this.speed = 1; this.shake = 0; this.time = 0;
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.makeBackground(); this.makeFx();
     this.hooks = { sound() {}, popup() {}, goals() {} };
@@ -62,12 +62,16 @@ export class Board3D {
     return (this.batches[key] = new Batch(g, this.mat, 100, this.root));
   }
 
+  shell(key) { // camada transparente da bala baiana
+    const k = 'shell' + key; if (!(k in this.batches)) { const g = shellGeo(key); if (!g) return null; this.batches[k] = new Batch(g, this.shellMat, 100, this.root); this.batches[k].mesh.renderOrder = 3; } return this.batches[k];
+  }
+
   load(game, uf) {
     for (const k in this.batches) this.batches[k].dispose();
-    this.batches = {}; this.root.clear(); this.pieces.clear(); this.tweens = []; this.crumbs = []; this.glows = []; this.rings = []; this.birds = [];
+    this.batches = {}; this.root.clear(); this.pieces.clear(); this.tweens = []; this.crumbs = []; this.glows = []; this.rings = [];
     this.g = game; this.W = game.W; this.H = game.H; this.keys = game.level.sweets; this.sel = -1; this.hint = null;
     this.jelly = Uint8Array.from(game.jelly); this.crate = Uint8Array.from(game.crate); this.lock = Uint8Array.from(game.lock); this.ant = Uint8Array.from(game.ant);
-    const b = BIOMES[uf.bioma], u = this.bg.uniforms; u.a.value.set(b.sky[0]); u.b.value.set(b.sky[1]); u.h.value.set(b.hill); u.g.value.set(b.leaf);
+    const b = scenery(STATES.indexOf(uf)), u = this.bg.uniforms; u.a.value.set(b.sky[0]); u.b.value.set(b.sky[1]); u.h.value.set(b.hill); u.g.value.set(b.leaf);
     this.buildTray();
     for (let i = 0; i < game.N; i++) if (game.p[i]) this.addPiece(game.p[i], i);
     this.setFlow(game.lanes);
@@ -211,10 +215,6 @@ export class Board3D {
     else if (b.kind === 'all') { this.hooks.sound('color'); this.hooks.sound('bomb'); this.shake = 0.3; for (let k = 1; k < 4; k++) this.ring(x, y, k * 2.6, ['#ffd21f', '#ff6ab0', '#6fe3ff'][k - 1], 0.4 + k * 0.15); this.glow(x, y, 14, 14, '#fff2c0', 0.8, 0.2); }
     else if (b.kind === 'turn') { const p = this.at(b.i); if (p) { p.s = b.s; this.glow(x, y, 1.3, 1.3, '#ffffff', 0.3); } }
     else if (b.kind === 'spoon') { this.hooks.sound('crate', { left: 0 }); this.ring(x, y, 1, '#ffffff'); }
-    else if (b.kind === 'bird') {
-      this.hooks.sound('bird'); const [tx, ty] = this.xy(b.to), o = { x, y, z: 0.8, a: 0, k: 1.5 }; this.birds.push(o); const L = Math.hypot(tx - x, ty - y), bx = (x + tx) / 2 + (ty - y) * 0.45, by = (y + ty) / 2 - (tx - x) * 0.45 + 0.8;
-      this.tween(5 * U + 0.08, (t) => { const u = 1 - t, nx = u * u * x + 2 * u * t * bx + t * t * tx, ny = u * u * y + 2 * u * t * by + t * t * ty; o.flip = nx < o.x ? -1 : 1; o.x = nx; o.y = ny; o.z = 0.8 + Math.sin(t * 3.14) * (0.6 + L * 0.1); if (Math.random() < 0.6) this.glow(nx, ny, 0.35, 0.35, '#8ff5ff', 0.35, 0); }, { e: ease.io }).then(() => { this.birds.splice(this.birds.indexOf(o), 1); this.ring(tx, ty, 0.9, '#8ff5ff'); });
-    }
   }
 
   async aFall(e) {
@@ -266,15 +266,13 @@ export class Board3D {
       if (this.hint && this.hint.includes(p)) { const q = Math.max(0, Math.sin((T - this.hintT) * 5)); k *= 1 + q * 0.09; glow += q * 0.14; rz += Math.sin((T - this.hintT) * 10) * 0.06; }
       if (p.s) { k *= 1 + Math.sin(T * 4 + p.seed) * 0.025; glow += 0.05 + 0.05 * Math.sin(T * 4 + p.seed); }
       if (p.key === 'brigadeirao') rz += T * 0.9;
-      const ks = p.s === S.BIRD ? 0.88 : 1;
-      this.batch(p.key).push(mat4(x, y, z, rx, ry, rz, k * p.sx * ks, k * p.sy * ks, k * ks), glow);
+      this.batch(p.key).push(mat4(x, y, z, rx, ry, rz, k * p.sx, k * p.sy, k), glow);
+      this.shell(p.key)?.push(M, glow);
       if (p.s === S.ROW) this.batch('row').push(mat4(x, y, z + 0.02, 0, 0, 0, k, k, k), 0);
       if (p.s === S.COL) this.batch('row').push(mat4(x, y, z + 0.02, 0, 0, Math.PI / 2, k, k, k), 0);
       if (p.s === S.BOMB) this.batch('bomb').push(mat4(x, y, z, rx, ry, rz, k, k, k), glow);
-      if (p.s === S.BIRD) this.batch('bird').push(mat4(x + 0.02, y + 0.04 + Math.sin(T * 5 + p.seed) * 0.03, z + 0.42, 0, 0, 0, k * 1.35, k * 1.35, k * 1.35), 0.04);
       if (sh < 100) this.shadow.setMatrixAt(sh++, mat4(x + 0.05 + z * 0.12, y - 0.1 - z * 0.15, -0.37, 0, 0, 0, k, k * 0.92, 1));
     }
-    for (const o of this.birds) this.batch('bird').push(mat4(o.x, o.y, o.z, 0, 0, Math.sin(T * 30) * 0.12, o.k * (o.flip || 1), o.k, o.k), 0.1);
     for (let i = 0; i < this.g.N; i++) {
       const j = this.jelly[i], cr = this.crate[i]; if (!j && !cr && !this.ant[i] && !this.lock[i]) continue; const [x, y] = this.xy(i);
       if (j) this.batches['jelly' + j].push(mat4(x, y, -0.41, 0, 0, 0, 1, 1, 1), 0.02 + 0.02 * Math.sin(T * 2 + i));

@@ -1,6 +1,6 @@
 // Rede primeiro, cópia guardada depois: sempre atualizado com internet e jogável sem ela.
-const C = 'gomas-1';
-const FILES = ['./', 'css/style.css', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'fonts/chango.woff2', 'fonts/baloo2-500.woff2', 'fonts/baloo2-700.woff2', 'fonts/baloo2-800.woff2', 'icons/icon-192.png', 'manifest.webmanifest', 'music/mapa.mp3', 'music/jogo.mp3', 'music/dificil.mp3', ...['main', 'gfx', 'sweets', 'engine', 'levels', 'tuning', 'states', 'board3d', 'map3d', 'audio', 'store'].map((f) => `js/${f}.js`)];
+const C = 'gomas-2';
+const FILES = ['./', 'css/style.css', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'fonts/chango.woff2', 'fonts/baloo2-500.woff2', 'fonts/baloo2-700.woff2', 'fonts/baloo2-800.woff2', 'icons/icon-192.png', 'manifest.webmanifest', 'music/mapa.mp3', 'music/jogo.mp3', 'music/dificil.mp3', ...['main', 'gfx', 'sweets', 'regionais', 'engine', 'levels', 'tuning', 'states', 'board3d', 'map3d', 'cenario', 'audio', 'store'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(FILES))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('gomas-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

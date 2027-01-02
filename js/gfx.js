@@ -35,8 +35,11 @@ export function adapt(dt) {
 }
 
 // Um material só para tudo: cor por vértice + aMat (aspereza, vidro, açúcar) + aFx por peça (brilho, apagado).
-export function candyMaterial({ bend = false, transparent = false, opacity = 1, side = THREE.DoubleSide, env = 0.75 } = {}) {
+export function candyMaterial({ bend = false, transparent = false, opacity = 1, side = THREE.DoubleSide, env = 0.75, shell = false } = {}) {
+  if (shell) { transparent = true; side = THREE.FrontSide; env = 1.3; }
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: gfx.env, envMapIntensity: env, metalness: 0, roughness: 0.5, side, transparent, opacity });
+  if (shell) m.depthWrite = false;
+  m.customProgramCacheKey = () => (shell ? 'shell' : 'doce');
   m.uBend = { value: bend ? 0.0062 : 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBend = m.uBend;
@@ -56,7 +59,9 @@ export function candyMaterial({ bend = false, transparent = false, opacity = 1, 
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance+=diffuseColor.rgb*(vMat.y*.1*(1.-fr)+vMat.z*.05)+vec3(grain*.9)+diffuseColor.rgb*pow(1.-ndv,3.)*.25;
         if(vMat.x<0.) totalEmissiveRadiance+=diffuseColor.rgb*1.1;
-        totalEmissiveRadiance+=vec3(1.,.93,.8)*vFx.x;`);
+        totalEmissiveRadiance+=vec3(1.,.93,.8)*vFx.x;${shell ? 'totalEmissiveRadiance+=diffuseColor.rgb*.45; diffuseColor.rgb*=mix(1.,.5,fr);' : ''}`)
+      // casca de vidro: clara no meio, densa na borda, e o brilho aparece inteiro
+      .replace('#include <opaque_fragment>', (shell ? 'diffuseColor.a=clamp(.12+.8*pow(1.-ndv,1.7)+dot(reflectedLight.directSpecular+reflectedLight.indirectSpecular,vec3(.5)),0.,1.);\n' : '') + '#include <opaque_fragment>');
   };
   return m;
 }

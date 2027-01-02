@@ -1,21 +1,30 @@
 // Gerador procedural das 999 fases. A mesma fase sai igual em qualquer aparelho.
 import { rng, buildLanes } from './engine.js';
-import { stateOf, posOf } from './states.js';
+import { STATES, stateOf, posOf, cityOf, isCapital } from './states.js';
 import { TUNING } from './tuning.js';
 
 export const TOTAL = 999;
 
 // Grupos de doces parecidos: cada fase usa no máximo um de cada grupo, para ninguém confundir as peças.
+// Em cada grupo, os doces do estado têm preferência sobre os comuns.
 const GROUPS = [
-  ['brigadeiro', 'cajuzinho', 'pacoca'],
-  ['beijinho'],
-  ['banana', 'quindim'],
-  ['baiana', 'abobora'],
-  ['casadinho', 'bicho'],
+  ['brigadeiro', 'cajuzinho', 'pacoca', 'pedemoleque', 'rapadura', 'docedeleite', 'dadinho', 'cuca', 'castanha'],
+  ['beijinho', 'camafeu', 'cocada', 'amorperfeito', 'alfenim'],
+  ['banana', 'quindim', 'chuvisco', 'queijadinha'],
+  ['baiana', 'abobora', 'buriti', 'caju'],
+  ['casadinho', 'bicho', 'cupuacu'],
   ['goma'],
-  ['maca'],
-  ['uva'],
+  ['maca', 'romeu', 'bolorolo'],
+  ['uva', 'acai', 'sagu'],
 ];
+const COMMON = ['brigadeiro', 'pacoca', 'beijinho', 'banana', 'baiana', 'casadinho', 'goma', 'maca', 'uva'];
+
+function chooseSweets(r, n, types) {
+  const local = STATES[stateOf(n)].doces, mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const own = [], rest = [];
+  for (const g of GROUPS) { const l = g.filter((k) => local.includes(k)); if (l.length) own.push(pick(r, l)); else rest.push(pick(r, g.filter((k) => COMMON.includes(k)))); }
+  const first = mix(own).slice(0, types - 1); return { sweets: [...first, ...mix(rest)].slice(0, types), own: first.length };
+}
 
 // Quando cada novidade estreia
 export const INTRO = {
@@ -28,10 +37,12 @@ const ri = (r, a, b) => a + ((r() * (b - a + 1)) | 0);
 
 // Ritmo em dente de serra: alivia depois de cada fase difícil. 0 fácil, 1 normal, 2 difícil, 3 super difícil
 export function tier(n) {
+  if (isCapital(n)) return 3;
+  if (n === TOTAL) return 3;
   if (n <= 12) return 0;
+  if (cityOf(n)) return 2;
   if (INTRO_AT[n]) return 0;
   const p = posOf(n);
-  if (p === 37) return 3;
   if (p === 1) return 0;
   return [1, 1, 2, 0, 1, 2, 0, 1, 3, 0][p % 10];
 }
@@ -96,24 +107,20 @@ function chooseFlow(r, n, t) {
 export function rawLevel(n, v = 0) {
   const r = rng(n * 7919 + v * 104729 + 17);
   const t = tier(n), intro = INTRO_AT[n], prog = Math.min(1, n / 400);
+  const capital = isCapital(n);
   let W = n <= 3 ? 7 : ri(r, 7, 9), H = n <= 3 ? 7 : ri(r, 7, 9);
   const flow = chooseFlow(r, n, t);
   if (flow.includes('SKYGROUND') || flow.includes('PINWHEEL')) H = 8;
+  if (capital && !flow.includes('SIDES') && !flow.includes('PINWHEEL')) W = 9;
   if (flow.includes('SIDES') || flow.includes('PINWHEEL')) W = 8;
   const N = W * H;
   let mask = shapeMask(r, W, H, n);
   const types = n <= 2 ? 4 : n <= 30 ? 5 : n < 120 ? (r() < 0.2 ? 6 : 5) : (r() < 0.3 + prog * 0.15 ? 6 : 5);
 
   // doces da fase
-  let sweets;
-  if (n <= 5) sweets = ['brigadeiro', 'beijinho', 'banana', 'baiana', 'casadinho'].slice(0, types);
-  else {
-    const g = GROUPS.map((x) => pick(r, x));
-    for (let i = g.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [g[i], g[j]] = [g[j], g[i]]; }
-    sweets = g.slice(0, types);
-  }
+  const { sweets, own } = n <= 3 ? { sweets: ['acai', 'beijinho', 'banana', 'cupuacu', 'goma'].slice(0, types), own: 1 } : chooseSweets(r, n, types);
 
-  const L = { n, W, H, mask, flow, flowEvery: flow.length > 1 ? (flow.length > 2 ? 2 : 3) : 0, types, sweets, tier: t, goals: [] };
+  const L = { n, W, H, mask, flow, flowEvery: flow.length > 1 ? (flow.length > 2 ? 2 : 3) : 0, types, sweets, tier: t, capital, goals: [] };
   const open = mask.reduce((a, b) => a + b, 0);
   const jelly = new Uint8Array(N), crate = new Uint8Array(N), lock = new Uint8Array(N), ant = new Uint8Array(N);
 
@@ -161,9 +168,9 @@ export function rawLevel(n, v = 0) {
 
   const sweetN = (k) => Math.round((16 + 12 * hard + 12 * r()) / (types > 5 ? 1.15 : 1) / (k > 1 ? 1.3 : 1));
   if (main === 'sweet') {
-    const k = n < 3 ? n : ri(r, 1, n < 30 ? 2 : 3);
+    const k = n < 3 ? n : capital ? 3 : ri(r, 1, n < 30 ? 2 : 3);
     const ts = [...Array(types).keys()];
-    for (let q = 0; q < k; q++) { const x = ts.splice(n <= 2 ? 0 : (r() * ts.length) | 0, 1)[0]; L.goals.push({ k: 'sweet', t: x, n: n <= 2 ? 12 : sweetN(k) }); }
+    for (let q = 0; q < k; q++) { const x = ts.splice(n <= 2 || (q === 0 && r() < 0.7) ? (n <= 2 ? 0 : (r() * own) | 0) : (r() * ts.length) | 0, 1)[0]; L.goals.push({ k: 'sweet', t: x, n: n <= 2 ? 12 : sweetN(k) }); }
   }
   if (main === 'jelly') L.goals.push({ k: 'jelly', n: jelly.filter(Boolean).length });
   if (main === 'crate') L.goals.push({ k: 'crate', n: crate.filter(Boolean).length });
@@ -171,7 +178,8 @@ export function rawLevel(n, v = 0) {
   if (main === 'coco') { L.goals.push({ k: 'coco', n: intro ? 2 : ri(r, 2, 3 + Math.round(prog * 2)) }); L.cocoAtOnce = 2; }
   if (main === 'score') L.goals.push({ k: 'score', n: n === 4 ? 3000 : Math.round((5000 + 7000 * hard * r()) / 500) * 500 });
   // segundo objetivo de vez em quando
-  if (n > 40 && !intro && main !== 'sweet' && main !== 'score' && r() < 0.3 + 0.1 * t) L.goals.push({ k: 'sweet', t: (r() * types) | 0, n: Math.round(sweetN(2) * 0.8) });
+  if (capital && main === 'score') L.goals.push({ k: 'sweet', t: 0, n: sweetN(2) });
+  if (n > 30 && !intro && main !== 'sweet' && main !== 'score' && (capital || r() < 0.3 + 0.1 * t)) L.goals.push({ k: 'sweet', t: (r() * types) | 0, n: Math.round(sweetN(2) * 0.8) });
 
   Object.assign(L, { jelly, crate, lock, ant, intro, moves: 999 });
   return L;

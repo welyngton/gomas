@@ -4,14 +4,15 @@ Jogo de combinar docinhos brasileiros em 3D, com 999 fases numa estrada do Oiapo
 
 **Jogar:** https://welyngton.github.io/gomas/
 
-- 13 docinhos: brigadeiro, beijinho, casadinho, bicho-de-pé, cajuzinho, paçoca, bala de banana, quindim, bala baiana, doce de abóbora, goma, goma de uva e maçã do amor.
+- 32 docinhos: os clássicos de festa (brigadeiro, beijinho, casadinho, bala baiana, bala de banana, paçoca) e os regionais de cada estado, como açaí, cupuaçu, castanha, buriti, caju, rapadura, alfenim, cocada, cuca, sagu e camafeu.
 - Os doces caem de cima, brotam do chão, entram pelos lados, vêm do céu e do chão ao mesmo tempo, giram como cata-vento ou mudam de direção no meio da fase.
-- 27 paradas, uma por estado e o Distrito Federal, com 37 fases cada.
+- Cada fase é uma lojinha ou parada de estrada. São 26 estados e o Distrito Federal, com 37 paradas cada, e a paisagem, os bichos e os doces mudam de um para o outro.
+- Cada capital tem uma fase de desafio, que rende uma ajuda de cada tipo.
 - Funciona em celular, tablet e computador, e pode ser instalado na tela inicial. Depois da primeira visita roda sem internet.
 
 ## Como as fases são feitas
 
-`js/levels.js` monta cada fase a partir do número dela: formato da mesa, doces, direção, obstáculos e objetivos. `tools/tune.mjs` faz um robô jogar cada fase 24 vezes e define lances e estrelas pela dificuldade desejada (fácil, normal, difícil ou super difícil). O resultado fica em `js/tuning.js`.
+`js/levels.js` monta cada fase a partir do número dela: formato da mesa, doces, direção, obstáculos e objetivos. `tools/tune.mjs` faz um robô jogar cada fase 24 vezes e define lances e estrelas pela dificuldade desejada (fácil, normal, difícil ou super difícil). O resultado fica em `js/tuning.js`. Os doces, cidades, bichos e plantas de cada estado ficam em `js/states.js`, e os modelos do mapa em `js/cenario.js`.
 
 ## Desenvolvimento
 
