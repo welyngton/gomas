@@ -53,11 +53,14 @@ export function candyMaterial({ bend = false, transparent = false, opacity = 1, 
         float ndv=clamp(dot(Nn,Vn),0.,1.);
         float fr=pow(1.-ndv,1.4);
         if(vMat.y>0.){ vec3 inner=diffuseColor.rgb*1.12+vec3(.07,.045,.0); diffuseColor.rgb=mix(diffuseColor.rgb,mix(inner,diffuseColor.rgb*.55,smoothstep(.0,.75,fr)),vMat.y); }
-        float grain=0.; if(vMat.z>0.){ float a=h3(floor(vObj*52.)); float b=h3(floor(vObj*52.)+7.3); grain=a*vMat.z; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),vMat.z*(.04+.55*smoothstep(.7,1.,a))); grain=step(.9,b)*vMat.z*pow(abs(sin(b*80.+dot(Vn,vec3(9.,13.,3.)))),6.); }
+        float grain=0.; vec3 cry=vec3(0.);
+        if(vMat.z>0.){ for(int l=0;l<2;l++){ vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vObj*(l==0?31.:54.); q+=.35*sin(q.yzx*1.7+float(l)*3.); vec3 c=floor(q); vec3 h=vec3(h3(c),h3(c+5.1),h3(c+9.7)); float d=length(q-c-.3-.4*h), m=smoothstep(.46,.3,d)*step(h.x,.12+vMat.z*.55); cry+=(h-.5)*m; grain=max(grain,m*(.45+.55*h.y)); }
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*1.25,vec3(1.),.6),grain*min(1.,vMat.z*1.15)*.75); }
         diffuseColor.rgb*=1.-.6*vFx.y;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=vMat.x;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=vMat.x; if(grain>.3) roughnessFactor=min(roughnessFactor,.22);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vMat.z>0.) normal=normalize(normal+cry*1.5*min(1.,vMat.z*1.6));')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance+=diffuseColor.rgb*(vMat.y*.1*(1.-fr)+vMat.z*.05)+vec3(grain*.9)+diffuseColor.rgb*pow(1.-ndv,3.)*.25;
+        totalEmissiveRadiance+=diffuseColor.rgb*(vMat.y*.1*(1.-fr)+vMat.z*.05)+diffuseColor.rgb*pow(1.-ndv,3.)*.25;
         if(vMat.x<0.) totalEmissiveRadiance+=diffuseColor.rgb*1.1;
         totalEmissiveRadiance+=vec3(1.,.93,.8)*vFx.x;${shell ? 'totalEmissiveRadiance+=diffuseColor.rgb*.45; diffuseColor.rgb*=mix(1.,.5,fr);' : ''}`)
       // casca de vidro: clara no meio, densa na borda, e o brilho aparece inteiro
@@ -85,6 +88,15 @@ export class Builder {
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.ix.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.ix.push(base + i);
     g.dispose(); return this;
+  }
+  // escurece cantos e encaixes: cada vértice olha em volta e vê quanto da própria peça o encobre
+  shade(k = 0.6, N = 22) {
+    const P = this.p, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < P.length; i++) { const a = i % 3; lo[a] = Math.min(lo[a], P[i]); hi[a] = Math.max(hi[a], P[i]); }
+    const s = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / (N - 3), g = new Uint8Array(N * N * N), at = (x, y, z) => { const a = Math.floor((x - lo[0]) / s + 1), b = Math.floor((y - lo[1]) / s + 1), c = Math.floor((z - lo[2]) / s + 1); return a < 0 || b < 0 || c < 0 || a >= N || b >= N || c >= N ? -1 : (a * N + b) * N + c; };
+    for (let t = 0; t < this.ix.length; t += 3) { const [a, b, c] = [this.ix[t] * 3, this.ix[t + 1] * 3, this.ix[t + 2] * 3], e = Math.max(Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]), Math.hypot(P[a] - P[c], P[a + 1] - P[c + 1], P[a + 2] - P[c + 2])), m = Math.min(8, Math.ceil(e / s) + 1); for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const u = i / m, v = j / m, w = 1 - u - v, q = at(P[a] * w + P[b] * u + P[c] * v, P[a + 1] * w + P[b + 1] * u + P[c + 1] * v, P[a + 2] * w + P[b + 2] * u + P[c + 2] * v); if (q >= 0) g[q] = 1; } }
+    const D = []; for (let i = 0; i < 20; i++) { const z = 1 - (2 * i + 1) / 20, r = Math.sqrt(1 - z * z), a = i * 2.39996; D.push([Math.cos(a) * r, Math.sin(a) * r, z]); }
+    for (let i = 0; i < n; i++) { const q = i * 3; if (this.m[q] < 0) continue; const nx = this.n[q], ny = this.n[q + 1], nz = this.n[q + 2]; let o = 0, t = 0; for (const d of D) { const c = d[0] * nx + d[1] * ny + d[2] * nz; if (c < 0.25) continue; t += c; for (let r = 2; r < 7; r++) { const j = at(P[q] + nx * s * 0.8 + d[0] * s * r, P[q + 1] + ny * s * 0.8 + d[1] * s * r, P[q + 2] + nz * s * 0.8 + d[2] * s * r); if (j < 0) break; if (g[j]) { o += c * (1 - (r - 2) / 7); break; } } } const f = 1 - k * Math.min(1, (o / (t || 1)) * 1.15); this.c[q] *= f; this.c[q + 1] *= f * (0.94 + 0.06 * f); this.c[q + 2] *= f * (0.9 + 0.1 * f); }
+    return this;
   }
   build(rot, scale = 1) {
     const g = new THREE.BufferGeometry();

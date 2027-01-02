@@ -96,8 +96,7 @@ export class Board3D {
     const ar = new Builder(); ar.add(geo.cone(0.24, 0.32, 3), '#ffb800', { r: -1, scale: [1, 1, 0.35] }); this.batches.arrow = new Batch(ar.build(), this.mat, 60, this.root);
     this.shadow = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: '#052a31', transparent: true, opacity: 0.38, depthWrite: false }), 100); this.shadow.frustumCulled = false; this.root.add(this.shadow);
     this.bubble = new THREE.InstancedMesh(new THREE.SphereGeometry(0.49, 18, 12), this.glass, 81); this.bubble.frustumCulled = false; this.bubble.renderOrder = 5; this.root.add(this.bubble);
-    const tie = new Builder(); for (const a of [0.785, -0.785]) { const t = geo.torus(0.475, 0.022, 6, 26); t.rotateY(Math.PI / 2); t.rotateZ(a); tie.add(t, '#ffffff', { r: 0.2 }); } tie.add(geo.ball(0.07, 8), '#ff3d6e', { r: 0.2, at: [0, 0, 0.48] });
-    this.batches.tie = new Batch(tie.build(), this.mat, 81, this.root);
+    this.batches.tie = new Batch(decoGeo('wrap'), this.mat, 81, this.root);
   }
 
   setFlow(lanes, pop) {
